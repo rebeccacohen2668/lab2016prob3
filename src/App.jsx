@@ -1,1034 +1,733 @@
 import React, { useState, useEffect } from 'react';
 
-// --- Custom CSS for Animations ---
-const customStyles = `
-  @import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap');
-  
-  @keyframes bubble-rise {
-    0% { transform: translateY(0) scale(0.5); opacity: 0; }
-    20% { opacity: 1; transform: translateY(-10px) scale(1); }
-    100% { transform: translateY(-140px) scale(1.2); opacity: 0; }
-  }
-  
-  @keyframes foam-grow-large {
-    0% { height: 0; opacity: 0; }
-    10% { opacity: 1; }
-    100% { height: 45%; opacity: 1; }
-  }
-  
-  @keyframes foam-grow-medium {
-    0% { height: 0; opacity: 0; }
-    10% { opacity: 1; }
-    100% { height: 25%; opacity: 1; }
-  }
+// --- Components ---
 
-  @keyframes pipette-drop {
-    0% { transform: translateY(0) scale(0.5); opacity: 0; }
-    20% { transform: translateY(3px) scale(1); opacity: 1; }
-    80% { transform: translateY(40px) scale(0.8); opacity: 1; }
-    100% { transform: translateY(50px) scale(0.5); opacity: 0; }
-  }
+const Card = ({ children, className = "" }) => (
+  <div className={`bg-white rounded-xl shadow-md p-6 mb-6 border border-gray-100 ${className}`}>
+    {children}
+  </div>
+);
 
-  .animate-pipette-drop {
-    animation: pipette-drop 0.6s ease-in infinite;
-  }
-
-  .bubble {
-    position: absolute;
-    bottom: 4px;
-    border-radius: 50%;
-    background-color: rgba(255, 255, 255, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    animation: bubble-rise infinite ease-in;
-  }
-  
-  .foam-layer {
-    position: absolute;
-    width: 100%;
-    background: rgba(255, 255, 255, 0.98);
-    z-index: 20;
-    border-top: 2px dotted rgba(180, 180, 180, 0.8);
-    border-radius: 8px 8px 0 0;
-  }
-  
-  .foam-large { animation: foam-grow-large 3s ease-out forwards; }
-  .foam-medium { animation: foam-grow-medium 3s ease-out forwards; }
-
-  .rtl { direction: rtl; }
-  .ltr { direction: ltr; }
-  
-  body { font-family: 'Rubik', sans-serif; }
-`;
-
-// --- Multiple Choice Component ---
-const MultipleChoiceQnA = ({ qNum, question, options, correctAnswerIndex, explanation, points, onAnswer }) => {
-  const [selectedOption, setSelectedOption] = useState(null);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
-  const handleOptionSelect = (index) => {
-    if (!isSubmitted) setSelectedOption(index);
-  };
-
-  const handleSubmit = () => {
-    if (selectedOption !== null) {
-      setIsSubmitted(true);
-      const isCorrect = selectedOption === correctAnswerIndex;
-      if (onAnswer) {
-        onAnswer(qNum, isCorrect, points);
-      }
-    }
-  };
-
-  const isCorrect = selectedOption === correctAnswerIndex;
+const QuestionBox = ({ qNum, question, answer, children, solutionComponent }) => {
+  const [show, setShow] = useState(false);
+  const [studentAnswer, setStudentAnswer] = useState("");
 
   return (
-    <div className="border border-stone-200 rounded-xl p-4 md:p-5 mb-6 bg-white shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
-      <div className="font-bold text-base md:text-lg mb-3 text-stone-800">
-        שאלה {qNum}: <span className="font-normal whitespace-pre-line">{question}</span>
-        <span className="text-sm font-normal text-stone-500 mr-2 inline-block bg-stone-100 px-2 py-0.5 rounded-full">({points} נקודות)</span>
+    <div className="bg-blue-50 rounded-lg p-5 mb-5 border border-blue-200 shadow-sm">
+      <div className="font-bold text-blue-800 text-lg mb-2">
+        שאלה {qNum}
       </div>
+      <div className="text-gray-800 mb-4 font-medium">{question}</div>
       
-      <div className="flex flex-col gap-2 mb-4">
-        {options.map((option, index) => {
-          let btnClass = "text-right p-3 rounded-lg border text-stone-700 transition-all duration-200 focus:outline-none ";
-          if (!isSubmitted) {
-             btnClass += selectedOption === index ? "bg-amber-100 border-amber-500 font-bold" : "bg-stone-50 hover:bg-stone-100 border-stone-300";
-          } else {
-            if (index === correctAnswerIndex) {
-              btnClass += "bg-lime-100 border-lime-600 font-bold text-lime-900"; 
-            } else if (index === selectedOption) {
-              btnClass += "bg-rose-100 border-rose-500 font-bold text-rose-900"; 
-            } else {
-              btnClass += "bg-stone-50 border-stone-200 opacity-60";
-            }
-          }
+      {children}
 
-          return (
-            <button key={index} onClick={() => handleOptionSelect(index)} disabled={isSubmitted} className={btnClass}>
-              <div className="flex items-center gap-3">
-                <div className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${
-                  isSubmitted 
-                    ? (index === correctAnswerIndex ? 'border-lime-600 bg-lime-600' : (index === selectedOption ? 'border-rose-500 bg-rose-500' : 'border-stone-300'))
-                    : (selectedOption === index ? 'border-amber-500 bg-amber-500' : 'border-stone-400')
-                }`}>
-                  {isSubmitted && index === correctAnswerIndex && <span className="text-white text-xs">✓</span>}
-                  {isSubmitted && index === selectedOption && index !== correctAnswerIndex && <span className="text-white text-xs">✗</span>}
-                </div>
-                <span className="text-sm md:text-base">{option}</span>
-              </div>
-            </button>
-          );
-        })}
+      <div className="mb-3">
+        <label className="block text-sm font-bold text-gray-700 mb-1">התשובה שלך:</label>
+        <textarea 
+          className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+          rows="3"
+          placeholder="הקלד/י את תשובתך כאן לפני הצגת הפתרון..."
+          value={studentAnswer}
+          onChange={(e) => setStudentAnswer(e.target.value)}
+        ></textarea>
       </div>
 
-      {!isSubmitted && (
-        <button onClick={handleSubmit} disabled={selectedOption === null} className="px-6 py-2 bg-orange-600 text-white font-bold rounded-lg hover:bg-orange-700 transition-colors disabled:bg-stone-400 text-sm md:text-base shadow-sm">
-          בדוק תשובה
+      {!show ? (
+        <button
+          onClick={() => setShow(true)}
+          className="mt-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded transition-colors"
+        >
+          הראה פתרון
         </button>
-      )}
-
-      {isSubmitted && (
-        <div className={`mt-4 p-4 rounded-lg border-r-8 ${isCorrect ? 'bg-lime-50 border-lime-600' : 'bg-rose-50 border-rose-500'}`}>
-          <h4 className={`font-bold mb-1 text-base md:text-lg flex items-center gap-2 ${isCorrect ? 'text-lime-900' : 'text-rose-900'}`}>
-            {isCorrect ? 'כל הכבוד! תשובה נכונה.' : 'תשובה שגויה. הסבר:'}
-            {isCorrect && <span className="bg-lime-200 text-lime-800 text-xs px-2 py-0.5 rounded-full">+{points} נק'</span>}
-          </h4>
-          <div className="text-stone-800 text-sm md:text-base whitespace-pre-line leading-relaxed">{explanation}</div>
+      ) : (
+        <div className="mt-4 p-4 bg-green-50 border-r-4 border-green-500 rounded text-gray-800 animate-fade-in transition-all duration-500">
+          <div className="font-bold text-green-800 mb-2">פתרון רשמי:</div>
+          <div className="whitespace-pre-line">{answer}</div>
+          {solutionComponent}
         </div>
       )}
     </div>
   );
 };
 
-// --- Pipette Component ---
-const Pipette = ({ activeLiquid }) => {
-  const isVisible = activeLiquid !== null;
-  const liquidColor = activeLiquid === 'soap' ? 'bg-yellow-300' : (activeLiquid === 'h2o2' || activeLiquid === 'water') ? 'bg-sky-300' : 'bg-blue-100';
-  
-  return (
-    <div className={`absolute -top-16 transition-all duration-500 z-40 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4 pointer-events-none'}`}>
-      <div className="flex flex-col items-center">
-        <div className="w-5 h-6 bg-red-700 rounded-t-full rounded-b-sm z-10 shadow-sm border border-red-900"></div>
-        <div className="w-1.5 h-10 bg-white/70 border-x border-b border-stone-400 rounded-b-sm relative overflow-hidden shadow-sm -mt-0.5">
-          <div className={`absolute bottom-0 w-full transition-all duration-[1500ms] ease-linear ${isVisible ? 'h-0' : 'h-full'} ${liquidColor}`}></div>
-        </div>
-        {isVisible && <div className={`absolute w-1 h-2 rounded-full ${liquidColor} animate-pipette-drop`} style={{ bottom: '-8px' }}></div>}
-      </div>
-    </div>
-  );
-};
+// --- Animated Illustrations ---
 
-// --- Part A Component ---
-const PartA = ({ onAnswer }) => {
-  const [stage, setStage] = useState(0);
-  const [showFoam, setShowFoam] = useState(false);
-  const [showBubbles, setShowBubbles] = useState(false);
-  const [animatingPipette, setAnimatingPipette] = useState(null);
-  const [isBtnDisabled, setIsBtnDisabled] = useState(false);
-
-  useEffect(() => {
-    let timerFoam, timerBubbles;
-    if (stage === 2) {
-      setShowBubbles(true);
-      timerFoam = setTimeout(() => setShowFoam(true), 1200);
-      timerBubbles = setTimeout(() => setShowBubbles(false), 6000);
-    } else {
-      setShowBubbles(false);
-      setShowFoam(false);
-    }
-    return () => { clearTimeout(timerFoam); clearTimeout(timerBubbles); };
-  }, [stage]);
-
-  const handleStage1 = () => {
-    setIsBtnDisabled(true); setAnimatingPipette('soap');
-    setTimeout(() => setStage(1), 600); 
-    setTimeout(() => { setAnimatingPipette(null); setIsBtnDisabled(false); }, 2000); 
-  };
-
-  const handleStage2 = () => {
-    setIsBtnDisabled(true); setAnimatingPipette('h2o2');
-    setTimeout(() => setStage(2), 600);
-    setTimeout(() => { setAnimatingPipette(null); setIsBtnDisabled(false); }, 2000);
-  };
-
-  const generateBubbles = (intensity) => {
-    return Array.from({ length: intensity }).map((_, i) => (
-      <div key={i} className="bubble z-20" style={{ width: `${Math.random()*6+3}px`, height: `${Math.random()*6+3}px`, left: `${Math.random()*80+10}%`, animationDuration: `${Math.random()*1.5+1}s`, animationDelay: `${Math.random()*2}s` }} />
-    ));
-  };
-
-  const renderFoam = (sizeClass) => (
-    <div className={`foam-layer ${sizeClass} overflow-hidden`} style={{ bottom: '52%' }}>
-      {[...Array(50)].map((_, i) => (
-        <div key={i} className="absolute bg-white rounded-full border border-stone-200 shadow-sm" style={{ width: `${Math.random()*10+5}px`, height: `${Math.random()*10+5}px`, top: `${Math.random()*110 - 5}%`, left: `${Math.random()*120 - 10}%`, opacity: 0.98 }} />
-      ))}
-    </div>
-  );
+const SeedlingIllustration = () => {
+  const [isCut, setIsCut] = useState(false);
 
   return (
-    <div className="mb-8">
-      <h2 className="text-xl md:text-2xl font-bold mb-3 text-amber-900 border-b-4 border-amber-200 pb-1.5">חלק א' - הכרת שיטה לבדיקת תהליך של פירוק מי חמצן</h2>
-      <div className="bg-amber-50/70 p-4 rounded-xl mb-4 border-r-8 border-amber-400 shadow-sm text-sm md:text-base text-stone-800 leading-relaxed">
-        <strong>תיאור הניסוי:</strong> התלמידים הכינו שלוש מבחנות (קטלאז, רסק עדשים, מים) והוסיפו לכל אחת מי סבון ומי חמצן כדי לבדוק היווצרות בועות או קצף.
-      </div>
-
-      <div className="bg-white border-2 border-stone-100 p-4 rounded-xl mb-6 flex flex-col items-center shadow-md">
-        <h3 className="font-bold mb-4 text-stone-700 text-sm md:text-base">אנימציה חלק א'</h3>
+    <div className="my-6 text-center bg-gray-50 p-4 rounded-lg border border-gray-200">
+      <h4 className="font-bold text-gray-700 mb-4">איור 1: הכנת הנבט לניסוי</h4>
+      
+      <svg viewBox="0 0 400 180" className="w-full max-w-lg mx-auto bg-white rounded shadow-sm border border-gray-200 p-2 mb-4">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#374151" />
+          </marker>
+        </defs>
         
-        <div className="flex justify-center items-end gap-6 md:gap-12 mb-4 h-48 relative pt-20 mt-4 w-full">
-          {[
-            { name: 'קטלאז', color: 'bg-blue-100/80', foam: 'foam-large', count: 35 },
-            { name: 'עדשים', color: 'bg-blue-100/60', foam: 'foam-medium', count: 18, isLentil: true },
-            { name: 'מים', color: 'bg-blue-50' }
-          ].map((tube, idx) => (
-            <div key={idx} className="flex flex-col items-center relative">
-              <Pipette activeLiquid={animatingPipette} />
-              <div className="w-10 md:w-12 h-28 border-x-4 border-b-4 border-stone-400 relative overflow-hidden bg-white shadow-inner rounded-b-xl">
-                <div className={`absolute bottom-0 w-full transition-all duration-1000 border-t-2 border-stone-200 z-10 ${tube.isLentil && stage === 0 ? 'bg-amber-100' : tube.color}`} 
-                     style={{ height: stage === 0 ? '25%' : stage === 1 ? '48%' : '52%' }}>
-                  {tube.isLentil && <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-6 h-3 bg-amber-800/50 rounded-full blur-[1px]"></div>}
-                </div>
-                {idx < 2 && showFoam && renderFoam(tube.foam)}
-                {idx < 2 && showBubbles && generateBubbles(tube.count)}
-              </div>
-              <span className="mt-1 text-xs md:text-sm font-bold text-stone-700">{tube.name}</span>
-            </div>
-          ))}
-        </div>
+        {/* Lower Part (Nebet) - Stays in place */}
+        <path d="M 50 100 Q 150 110, 300 100 Q 315 95, 320 80" fill="none" stroke="#22c55e" strokeWidth="4"/>
+        <path d="M 50 100 L 20 90 M 50 100 L 15 105 M 50 100 L 25 115" stroke="#22c55e" strokeWidth="2"/>
+        
+        {/* Labels for Lower Part */}
+        <text x="25" y="145" fontSize="14" fill="#374151" fontWeight="bold">שורשון</text>
+        <text x="175" y="145" fontSize="14" fill="#374151" fontWeight="bold">תת-פסיג</text>
+        <line x1="45" y1="125" x2="45" y2="105" stroke="#374151" markerEnd="url(#arrow)"/>
+        <line x1="200" y1="125" x2="200" y2="105" stroke="#374151" markerEnd="url(#arrow)"/>
+        
+        {/* Bracket for "Nebet" */}
+        <path d="M 15 155 L 15 160 L 295 160 L 295 155" fill="none" stroke="#6b7280" strokeWidth="1.5"
+              style={{ opacity: isCut ? 1 : 0.3, transition: 'opacity 1s' }}/>
+        <text x="130" y="175" fontSize="14" fill={isCut ? "#16a34a" : "#9ca3af"} fontWeight="bold"
+              style={{ transition: 'fill 1s' }}>
+          "נבט" (לניסוי)
+        </text>
 
-        <div className="flex flex-wrap justify-center gap-1.5 md:gap-2 w-full max-w-md mt-2">
-          <button disabled={stage >= 1 || isBtnDisabled} onClick={handleStage1} className="flex-1 py-1.5 md:py-2 bg-stone-300 hover:bg-stone-400 text-stone-900 font-bold rounded-lg shadow text-xs md:text-sm disabled:opacity-50 border-b-2 border-stone-500">שלב 1: מי סבון</button>
-          <button disabled={stage !== 1 || isBtnDisabled} onClick={handleStage2} className="flex-1 py-1.5 md:py-2 bg-stone-600 hover:bg-stone-700 text-white font-bold rounded-lg shadow text-xs md:text-sm disabled:opacity-50 border-b-2 border-stone-800">שלב 2: מי חמצן</button>
-          <button onClick={() => {setStage(0); setShowFoam(false); setShowBubbles(false);}} className="px-3 py-1.5 md:py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold rounded-lg shadow text-xs md:text-sm border border-stone-300">איפוס</button>
-        </div>
+        {/* Upper Part (Cotyledons & Leaves) - Moves away when cut */}
+        <g style={{ 
+            transform: isCut ? 'translateY(-30px) translateX(20px) rotate(10deg)' : 'translateY(0) translateX(0) rotate(0deg)', 
+            opacity: isCut ? 0 : 1, 
+            transition: 'all 1.5s ease-in-out' 
+          }}>
+          <path d="M 320 80 Q 330 65, 340 60" fill="none" stroke="#22c55e" strokeWidth="4"/>
+          <ellipse cx="340" cy="60" rx="15" ry="8" fill="#86efac" stroke="#166534" strokeWidth="2"/>
+          <path d="M 340 60 Q 320 30, 345 10 Q 360 30, 340 60" fill="#16a34a"/>
+          <path d="M 340 60 Q 360 30, 370 15 Q 380 40, 340 60" fill="#16a34a"/>
+          
+          {/* Labels for Upper Part */}
+          <text x="280" y="45" fontSize="14" fill="#374151" fontWeight="bold">פסיגים</text>
+          <text x="360" y="45" fontSize="14" fill="#374151" fontWeight="bold">עלעלים</text>
+          <line x1="300" y1="50" x2="325" y2="55" stroke="#374151" markerEnd="url(#arrow)"/>
+          <line x1="360" y1="50" x2="350" y2="40" stroke="#374151" markerEnd="url(#arrow)"/>
+        </g>
 
-        <div className="mt-4 w-full">
-          <table className="w-full text-center border-collapse bg-white rounded-lg overflow-hidden shadow-sm text-xs md:text-sm">
-            <thead className="bg-amber-100 text-amber-900">
-              <tr className="border-b border-amber-200">
-                <th className="p-2 border-x border-amber-200">תכולת המבחנה</th>
-                <th className="p-2 border-x border-amber-200">נפח מי סבון (מ"ל)</th>
-                <th className="p-2 border-x border-amber-200">נפח מי חמצן (מ"ל)</th>
-              </tr>
-            </thead>
-            <tbody className="text-stone-700">
-              <tr className="border-b border-stone-100"><td className="p-2 border-x font-bold">קטלאז (1 מ"ל)</td><td className="p-2 border-x">{stage >= 1 ? '4' : '-'}</td><td className="p-2 border-x">{stage >= 2 ? '1' : '-'}</td></tr>
-              <tr className="border-b border-stone-100"><td className="p-2 border-x font-bold">רסק עדשים</td><td className="p-2 border-x">{stage >= 1 ? '4' : '-'}</td><td className="p-2 border-x">{stage >= 2 ? '1' : '-'}</td></tr>
-              <tr><td className="p-2 border-x font-bold">מים (1 מ"ל)</td><td className="p-2 border-x">{stage >= 1 ? '4' : '-'}</td><td className="p-2 border-x">{stage >= 2 ? '1' : '-'}</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <MultipleChoiceQnA 
-        qNum="1. א" 
-        points={4}
-        onAnswer={onAnswer}
-        question="מהי הכותרת המתאימה ביותר לטבלה המסכמת את מערך הניסוי שערכתם בחלק א'?" 
-        options={[
-          "השפעת ריכוז מי החמצן על קצב היווצרות הבועות במבחנות שונות.",
-          "בדיקת כמות המים המזוקקים הדרושה לפירוק האנזים קטלאז בסביבה סבונית.",
-          "השפעת חומרים שונים על פעילות הקטלאז (היווצרות בועות/קצף).",
-          "קצב יצירת קצף סבון בנוכחות תמיסות שונות של מלח ורסק עדשים."
-        ]}
-        correctAnswerIndex={2}
-        explanation={`הניסוי בודק השפעה של חומרים שונים (קטלאז, רסק עדשים ומים כבקרה) על התגובה של פירוק מי חמצן.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="1. ב" 
-        points={4}
-        onAnswer={onAnswer}
-        question="על סמך התוצאות שהתקבלו באנימציה של הניסוי, מהו הדירוג הנכון של המבחנות לפי כמות הקצף שנוצר בהן (מהכמות הגדולה ביותר לכמות הקטנה ביותר או היעדר קצף)?" 
-        options={[
-          "מים > רסק עדשים > קטלאז",
-          "רסק עדשים > קטלאז > מים",
-          "קטלאז > מים > רסק עדשים",
-          "קטלאז > רסק עדשים > מים"
-        ]}
-        correctAnswerIndex={3}
-        explanation={`קטלאז > רסק עדשים > מים. במבחנת הקטלאז נוצרה כמות הקצף הגדולה ביותר. במבחנת רסק העדשים נוצר קצף, אך בכמות קטנה יותר בהשוואה לקטלאז. במבחנת המים לא נוצר קצף כלל (0).`} 
-      />
+        {/* Scissors / Cut Line */}
+        <g style={{ opacity: isCut ? 0 : 1, transition: 'opacity 0.5s' }}>
+          <line x1="310" y1="30" x2="310" y2="130" stroke="#ef4444" strokeDasharray="5,5" strokeWidth="2"/>
+          <text x="320" y="125" fill="#ef4444" fontSize="14" fontWeight="bold">אזור חיתוך</text>
+        </g>
+      </svg>
       
-      <MultipleChoiceQnA 
-        qNum="2. א" 
-        points={5}
-        onAnswer={onAnswer}
-        question="מהו ההסבר הנכון לתוצאות שהתקבלו בכל אחת משלוש המבחנות?" 
-        options={[
-          "הסבון פירק את הקטלאז במבחנות והוביל ליצירת בועות.",
-          "קטלאז מעכב את פירוק מי החמצן במבחנה. במים המזוקקים אין קטלאז כלל, ולכן נוצרו שם בועות חמצן באופן טבעי.",
-          "קטלאז מזרז פירוק מי חמצן. במבחנת הקטלאז ובעדשים (שמכילות קטלאז) נוצרו בועות.",
-          "נבטי העדשים מפרקים את הקטלאז במבחנה ולכן ראינו פחות בועות."
-        ]}
-        correctAnswerIndex={2}
-        explanation={`קטלאז מזרז פירוק מי חמצן למים ולחמצן. החמצן שנוצר משתחרר בצורת בועות/קצף בנוכחות הסבון.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="2. ב" 
-        points={6}
-        onAnswer={onAnswer}
-        question='מה היו עשויות להיות התוצאות במבחנה המסומנת "עדשים" אילו תמיסת מי החמצן שהוספתם הייתה בריכוז גבוה יותר, ומהו ההסבר לכך?' 
-        options={[
-          "קצב יצירת הקצף היה איטי הרבה יותר בגלל עיכוב תחרותי.",
-          "לא היה נצפה כל שינוי משמעותי בתוצאות בגלל נוכחות הסבון.",
-          "נוצרו פחות בועות חמצן בגלל דנטורציה של האנזים בריכוז גבוה.",
-          "קצב הפירוק היה מהיר יותר ונוצרו יותר בועות (עד לרוויה)."
-        ]}
-        correctAnswerIndex={3}
-        explanation={`עלייה בריכוז סובסטרט (מי חמצן), גורמת לעליה בסיכויי המפגשים בין אנזים לסובסטרט, וקצב הפירוק מהיר יותר.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="3." 
-        points={6}
-        onAnswer={onAnswer}
-        question="נתון: תלמיד קיבל כלי ובו 10 מ''ל תמיסת מלח בריכוז 10%. התלמיד הוסיף לכלי 30 מ''ל מים מזוקקים. מהו ריכוז התמיסה שהתקבלה?" 
-        options={["2.5%", "5%", "7.5%", "10%"]}
-        correctAnswerIndex={0}
-        explanation={`התשובה: 2.5%. 
-פירוט החישוב לפי הנוסחה C₁ × V₁ = C₂ × V₂:
-C₁ = הריכוז ההתחלתי (10%)
-V₁ = הנפח ההתחלתי (10 מ"ל)
-C₂ = הריכוז הסופי (הנעלם X)
-V₂ = הנפח הסופי הכולל (10 מ"ל + 30 מ"ל מים = 40 מ"ל)
-הצבה בנוסחה: 10 × 10 = X × 40
-100 = 40X
-X = 2.5%
-
-או הסבר מילולי: ל-10 מ"ל תמיסת מלח בריכוז 10% הוסיפו 30 מ"ל מים, כלומר מהלו את התמיסה פי 4 (הנפח הסופי הוא 40 מ"ל), ולכן הריכוז ירד פי 4.`} 
-      />
+      <button 
+        onClick={() => setIsCut(!isCut)} 
+        className="px-6 py-2 bg-green-600 text-white rounded-full font-bold shadow hover:bg-green-700 transition"
+      >
+        {isCut ? 'שחזר נבט' : '✂️ בצע חיתוך להכנת ה"נבט"'}
+      </button>
     </div>
   );
 };
 
-// --- Part B Component ---
-const PartB = ({ onAnswer }) => {
-  const [stageB, setStageB] = useState(0); 
-  const [animatingPipettesB, setAnimatingPipettesB] = useState(false);
-  const [isBtnDisabledB, setIsBtnDisabledB] = useState(false);
-  const [isRunning, setIsRunning] = useState(false);
-  const [round, setRound] = useState(0);
-  const [timers, setTimers] = useState({ a: 0, b: 0, c: 0, d: 0 });
-  const [diskStates, setDiskStates] = useState({ a: 15, b: 15, c: 15, d: 15 });
-  const [isRising, setIsRising] = useState({ a: false, b: false, c: false, d: false });
-  const [results, setResults] = useState({ a: [], b: [], c: [], d: [] });
-
-  const timesByRound = [{ a: 27, b: 33, c: 35, d: 45 }, { a: 25, b: 32, c: 40, d: 45 }, { a: 31, b: 30, c: 34, d: 45 }];
-
-  const handleStage1B = () => setStageB(1);
-  const handleStage2B = () => {
-    setIsBtnDisabledB(true); setAnimatingPipettesB(true);
-    setTimeout(() => setStageB(2), 600);
-    setTimeout(() => { setAnimatingPipettesB(false); setIsBtnDisabledB(false); }, 2000);
-  };
-  const handleStage3B = () => setStageB(3);
-  
-  const handleStage4B = () => {
-    if (stageB < 4) setStageB(4);
-    if (!isRunning && round < 3) setIsRunning(true);
-  };
+const RespirationTubeIllustration = () => {
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [timer, setTimer] = useState(0);
 
   useEffect(() => {
-    let intervals = [];
-    if (isRunning && round < 3 && stageB >= 4) {
-      setIsRising({ a: false, b: false, c: false, d: false });
-      setDiskStates({ a: 15, b: 15, c: 15, d: 15 });
-      setTimers({ a: 0, b: 0, c: 0, d: 0 });
-      const currentTimes = timesByRound[round];
-      let completed = 0;
-      
-      ['a', 'b', 'c', 'd'].forEach(tube => {
-        const duration = currentTimes[tube];
-        let tick = 0;
-        const interval = setInterval(() => {
-          tick++; 
-          setTimers(prev => ({...prev, [tube]: tick}));
-          
-          // שחרור הדיסקיות מיד בהתחלה
-          if (tick === 1) {
-             setDiskStates(prev => ({...prev, [tube]: 85}));
-          }
-
-          // הדיסקיות הגיעו לקרקעית - מתחילות לעלות
-          if (tick === 5) {
-             if (tube !== 'd') {
-               setIsRising(prev => ({...prev, [tube]: true}));
-               setDiskStates(prev => ({...prev, [tube]: 15}));
-             }
-          }
-
-          // הגעה לזמן היעד המדויק
-          if (tick >= duration || (tube === 'd' && tick >= 40)) {
-            clearInterval(interval); 
-            completed++;
-            if (tube !== 'd') {
-              setIsRising(prev => ({...prev, [tube]: false}));
-              setDiskStates(prev => ({...prev, [tube]: 15})); 
-            }
-            if (completed === 4) {
-              setTimeout(() => {
-                setResults(p => ({ 
-                  a: [...p.a, currentTimes.a], 
-                  b: [...p.b, currentTimes.b], 
-                  c: [...p.c, currentTimes.c], 
-                  d: [...p.d, 'לא צפה'] 
-                }));
-                setRound(r => r + 1); 
-                setIsRunning(false);
-                // החזרת הדיסקיות למעלה (כולל ד') לקראת ההטלה הבאה
-                setIsRising({ a: false, b: false, c: false, d: false });
-                setDiskStates({ a: 15, b: 15, c: 15, d: 15 });
-              }, 1200);
-            }
-          }
-        }, 100);
-        intervals.push(interval);
-      });
+    let interval;
+    if (isSimulating && timer < 4) {
+      interval = setInterval(() => {
+        setTimer(prev => prev + 1);
+      }, 1000); // 1 real second = 1 sim minute for speed
+    } else if (timer >= 4) {
+      setIsSimulating(false);
     }
-    return () => intervals.forEach(clearInterval);
-  }, [isRunning, round, stageB]);
+    return () => clearInterval(interval);
+  }, [isSimulating, timer]);
 
-  const resetB = () => {
-    setIsRunning(false); setRound(0); setStageB(0); setResults({ a: [], b: [], c: [], d: [] });
-    setTimers({ a: 0, b: 0, c: 0, d: 0 }); setDiskStates({ a: 15, b: 15, c: 15, d: 15 });
-    setIsRising({ a: false, b: false, c: false, d: false });
+  const startSimulation = () => {
+    setIsSimulating(true);
+    setTimer(0);
   };
 
-  const getAvg = (arr) => arr.includes('לא צפה') ? 'לא צפה' : Math.round(arr.reduce((a,b)=>a+b,0)/arr.length);
+  // Color transitions from pink/red (baseline) to yellow/orange (acidic due to CO2) ONLY for Tube A
+  const indicatorColorA = timer >= 4 ? "#fcd34d" : timer >= 2 ? "#fbbf24" : "#fca5a5";
+  const indicatorColorB = "#fca5a5"; // Tube B stays pink (control)
 
-  const getStageBText = () => {
-    const texts = [
-      "לחצו על '1: סימון' להתחלת בניית מערך הניסוי.",
-      "שלב 1: סימון המבחנות בקו המרוחק 3 ס\"מ משפת המבחנה.",
-      "שלב 2: הוספת מי חמצן (א-ג) ומים (ד) עד לקו בעזרת פיפטה.",
-      "שלב 3: טבילת דיסקיות נייר במיצויים של עדשים שהושרו בריכוזי מלח שונים (0%,2%,4%) והנחת הדיסקיות על פני הנוזל.",
-      "שלב 4: שחרור הדיסקיות שלוש פעמים וחישוב ממוצע משך זמן הציפה."
-    ];
-    return texts[stageB] || "";
-  };
+  return (
+    <div className="my-6 text-center bg-gray-50 p-4 rounded-lg border border-gray-200">
+      <h4 className="font-bold text-gray-700 mb-4">איור 2: תהליך הנשימה (השוואה בין מבחנה א' לבקרה)</h4>
+      
+      <div className="flex flex-col md:flex-row items-center justify-center gap-6 mb-4">
+        <svg viewBox="0 0 450 350" className="w-full max-w-lg bg-white rounded shadow-sm border border-gray-200 p-2">
+          <defs>
+             <marker id="arrowLine3" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#374151" />
+            </marker>
+          </defs>
+          
+          {/* Water Bath Beaker */}
+          <path d="M 30 50 L 30 330 Q 30 340, 40 340 L 410 340 Q 420 340, 420 330 L 420 50" fill="none" stroke="#4b5563" strokeWidth="3"/>
+          <path d="M 30 80 Q 225 85, 420 80" fill="none" stroke="#3b82f6" strokeWidth="2" strokeDasharray="6,4"/>
+          <text x="40" y="70" fontSize="14" fill="#3b82f6" fontWeight="bold">מי אמבט (40°C)</text>
+          
+          {/* TUBE A (With Seedlings) */}
+          <g transform="translate(100, 0)">
+            <rect x="0" y="20" width="60" height="300" rx="30" fill="none" stroke="#9ca3af" strokeWidth="3"/>
+            <path d="M -5 5 L 65 5 L 55 25 L 5 25 Z" fill="#6b7280"/> {/* Stopper */}
+            
+            {/* Indicator Liquid A */}
+            <path d="M 2 280 L 58 280 L 58 290 Q 30 320, 2 290 Z" style={{ fill: indicatorColorA, transition: 'fill 1s ease-in-out' }} />
+            
+            {/* Plastic Fibers A */}
+            <path d="M 5 275 Q 15 260, 25 275 T 45 260 T 55 275 T 35 270 T 15 270" fill="none" stroke="#374151" strokeWidth="2"/>
+            
+            {/* Seedlings */}
+            <g transform="translate(10, 130)">
+              <rect x="0" y="0" width="12" height="30" rx="4" fill="#22c55e" transform="rotate(15)"/>
+              <rect x="15" y="10" width="10" height="25" rx="4" fill="#16a34a" transform="rotate(-20)"/>
+              <rect x="25" y="-5" width="12" height="28" rx="4" fill="#4ade80" transform="rotate(10)"/>
+              <rect x="5" y="30" width="14" height="35" rx="4" fill="#22c55e" transform="rotate(-15)"/>
+              <rect x="20" y="40" width="12" height="30" rx="4" fill="#16a34a" transform="rotate(25)"/>
+              <rect x="10" y="60" width="15" height="35" rx="4" fill="#4ade80" transform="rotate(-10)"/>
+              <rect x="25" y="70" width="12" height="28" rx="4" fill="#22c55e" transform="rotate(15)"/>
+              <rect x="5" y="90" width="14" height="40" rx="4" fill="#16a34a" transform="rotate(-5)"/>
+            </g>
 
-  const renderDiskBubbles = (tubeId) => {
-    if (tubeId === 'd' || !isRising[tubeId]) return null;
-    return (
-      <div className="absolute -bottom-3 w-full h-8 pointer-events-none">
-        {[...Array(12)].map((_, i) => (
-          <div key={i} className="bubble" style={{ 
-            width: `${3 + (i%3)}px`, height: `${3 + (i%3)}px`, 
-            left: `${-5 + (i*8)}%`, bottom: '0px', 
-            animationDuration: `${0.3 + (i%3)*0.1}s`, 
-            animationDelay: `${(i%2)*0.1}s` 
-          }}/>
-        ))}
+            {/* CO2 effect */}
+            <g style={{ opacity: isSimulating ? 1 : 0, transition: 'opacity 0.5s' }}>
+               <text x="25" y={isSimulating ? "250" : "200"} fill="#4b5563" fontSize="12" fontWeight="bold"
+                     style={{ transition: 'y 2s linear', opacity: isSimulating ? 0.7 : 0 }}>CO₂</text>
+            </g>
+            
+            <text x="0" y="-5" fontSize="16" fill="#1e40af" fontWeight="bold">מבחנה א'</text>
+          </g>
+
+          {/* TUBE B (Control - No Seedlings) */}
+          <g transform="translate(250, 0)">
+            <rect x="0" y="20" width="60" height="300" rx="30" fill="none" stroke="#9ca3af" strokeWidth="3"/>
+            <path d="M -5 5 L 65 5 L 55 25 L 5 25 Z" fill="#6b7280"/> {/* Stopper */}
+            
+            {/* Indicator Liquid B */}
+            <path d="M 2 280 L 58 280 L 58 290 Q 30 320, 2 290 Z" style={{ fill: indicatorColorB }} />
+            
+            {/* Plastic Fibers B */}
+            <path d="M 5 275 Q 15 260, 25 275 T 45 260 T 55 275 T 35 270 T 15 270" fill="none" stroke="#374151" strokeWidth="2"/>
+            
+            <text x="-20" y="-5" fontSize="16" fill="#1e40af" fontWeight="bold">מבחנה ב' (בקרה)</text>
+          </g>
+
+          {/* Labels for the indicator */}
+          <text x="210" y="325" fontSize="14" fill="#b91c1c" fontWeight="bold" textAnchor="middle">פנול אדום</text>
+          <line x1="210" y1="315" x2="165" y2="300" stroke="#374151" markerEnd="url(#arrowLine3)"/>
+          <line x1="210" y1="315" x2="275" y2="300" stroke="#374151" markerEnd="url(#arrowLine3)"/>
+
+        </svg>
+
+        <div className="flex flex-col gap-4">
+          <div className="text-3xl font-mono bg-black text-green-400 p-4 rounded-lg shadow-inner">
+            0{timer}:00 <span className="text-sm">דקות</span>
+          </div>
+          <button 
+            onClick={startSimulation} 
+            disabled={isSimulating || timer === 4}
+            className={`px-6 py-3 text-white rounded-full font-bold shadow transition ${
+              isSimulating ? 'bg-gray-400 cursor-not-allowed' : 
+              timer === 4 ? 'bg-blue-400' : 'bg-blue-600 hover:bg-blue-700'
+            }`}
+          >
+            {timer === 4 ? 'הניסוי הסתיים' : isSimulating ? 'ממתין 4 דקות...' : '⏱️ הפעל טיימר'}
+          </button>
+          {timer === 4 && (
+            <button onClick={() => setTimer(0)} className="text-blue-600 underline text-sm">
+              אפס ניסוי
+            </button>
+          )}
+        </div>
       </div>
+    </div>
+  );
+};
+
+const GraphQ26 = () => (
+  <div className="mt-6 bg-white p-4 rounded border border-gray-300 shadow-sm">
+    <h5 className="text-center font-bold text-gray-700 mb-2">השפעת ריכוז תמיסת מלח על ריכוז CO₂ שנפלט</h5>
+    <svg viewBox="0 0 400 250" className="w-full max-w-md mx-auto">
+      {/* Axes */}
+      <line x1="50" y1="200" x2="380" y2="200" stroke="black" strokeWidth="2"/>
+      <line x1="50" y1="20" x2="50" y2="200" stroke="black" strokeWidth="2"/>
+      {/* X Labels (0, 0.1, 0.2, 0.3) */}
+      <text x="50" y="220" fontSize="12" textAnchor="middle">0</text>
+      <text x="150" y="220" fontSize="12" textAnchor="middle">0.1</text>
+      <text x="250" y="220" fontSize="12" textAnchor="middle">0.2</text>
+      <text x="350" y="220" fontSize="12" textAnchor="middle">0.3</text>
+      <text x="215" y="240" fontSize="14" textAnchor="middle" fontWeight="bold">ריכוז תמיסת מלח במצע (M)</text>
+      {/* Y Labels (0, 3, 6, 9) */}
+      <text x="40" y="200" fontSize="12" textAnchor="end" alignmentBaseline="middle">0</text>
+      <text x="40" y="140" fontSize="12" textAnchor="end" alignmentBaseline="middle">3</text>
+      <text x="40" y="80" fontSize="12" textAnchor="end" alignmentBaseline="middle">6</text>
+      <text x="40" y="20" fontSize="12" textAnchor="end" alignmentBaseline="middle">9</text>
+      <text x="15" y="110" fontSize="14" textAnchor="middle" transform="rotate(-90 15 110)" fontWeight="bold">ריכוז CO₂ (יח' יחסיות)</text>
+      
+      {/* Points & Trendline */}
+      <polyline points="50,20 150,50 200,80 250,110 350,140" fill="none" stroke="#3b82f6" strokeWidth="2" strokeDasharray="4"/>
+      <circle cx="50" cy="20" r="4" fill="#1e40af"/>
+      <circle cx="150" cy="50" r="4" fill="#1e40af"/>
+      <circle cx="200" cy="80" r="4" fill="#1e40af"/>
+      <circle cx="250" cy="110" r="4" fill="#1e40af"/>
+      <circle cx="350" cy="140" r="4" fill="#1e40af"/>
+    </svg>
+  </div>
+);
+
+const CatalaseIllustration = ({ step, onComplete }) => {
+  const [phase, setPhase] = useState('idle'); // idle -> sinking -> floating -> done
+
+  useEffect(() => {
+    let timeout1, timeout2;
+    if (phase === 'sinking') {
+      // 1 second to sink to the bottom
+      timeout1 = setTimeout(() => {
+        setPhase('floating');
+      }, 1000);
+    } else if (phase === 'floating') {
+      // 6 seconds max duration (tube 3 is the slowest)
+      timeout2 = setTimeout(() => {
+        setPhase('done');
+        if (onComplete) onComplete();
+      }, 6000);
+    }
+    
+    return () => {
+      clearTimeout(timeout1);
+      clearTimeout(timeout2);
+    };
+  }, [phase, onComplete]);
+
+  const startExperiment = () => {
+    setPhase('sinking');
+  };
+
+  const renderTube = (offsetX, label, durationStr) => {
+    let diskCy = 25; // idle position (above the tube)
+    let diskTransition = 'all 1s ease-in';
+    let showBubbles = false;
+    
+    if (phase === 'sinking') {
+      diskCy = 230; // bottom of tube
+      diskTransition = 'all 1s ease-in';
+    } else if (phase === 'floating' || phase === 'done') {
+      diskCy = 120; // top of the liquid
+      diskTransition = `all ${durationStr}s ease-out`;
+      showBubbles = true;
+    }
+
+    return (
+      <g transform={`translate(${offsetX}, 0)`}>
+        {/* Test Tube */}
+        <rect x="20" y="40" width="60" height="220" rx="30" fill="none" stroke="#9ca3af" strokeWidth="3"/>
+        
+        {/* H2O2 Liquid */}
+        <path d="M 22 120 L 78 120 L 78 230 Q 50 260, 22 230 Z" fill="#cffafe" opacity="0.8"/>
+        
+        {/* Label */}
+        <text x="50" y="290" fontSize="16" fill="#1e40af" fontWeight="bold" textAnchor="middle">{label}</text>
+        
+        {/* Bubbles */}
+        <g style={{ opacity: showBubbles ? 1 : 0, transition: 'opacity 0.5s' }}>
+          <circle cx="35" cy={diskCy + 10} r="3" fill="#3b82f6" className="bubble1" style={{ animationDelay: '0.1s' }}/>
+          <circle cx="60" cy={diskCy + 5} r="4" fill="#3b82f6" className="bubble2" style={{ animationDelay: '0.3s' }}/>
+          <circle cx="45" cy={diskCy + 15} r="2" fill="#3b82f6" className="bubble1" style={{ animationDelay: '0.5s' }}/>
+          <circle cx="55" cy={diskCy + 10} r="5" fill="#3b82f6" className="bubble2" style={{ animationDelay: '0.2s' }}/>
+          <circle cx="40" cy={diskCy + 8} r="3" fill="#3b82f6" className="bubble1" style={{ animationDelay: '0.7s' }}/>
+        </g>
+
+        {/* Floating Disk */}
+        <ellipse cx="50" cy={diskCy} rx="20" ry="8" fill="#f8fafc" stroke="#475569" strokeWidth="2" style={{ transition: diskTransition }} />
+      </g>
     );
   };
 
   return (
-    <div className="mb-10">
-      <h2 className="text-xl md:text-2xl font-bold mb-4 text-amber-900 border-b-4 border-amber-200 pb-2">חלק ב' - בדיקת פעילות קטלאז מתאי נבטי עדשים</h2>
-      
-      <div className="bg-amber-50/70 p-4 md:p-5 rounded-xl mb-6 border-r-4 border-amber-400 shadow-sm">
-        <h3 className="font-bold text-amber-900 mb-2 text-base md:text-lg">מהלך הניסוי של התלמידים:</h3>
-        <p className="text-stone-700 leading-relaxed text-sm md:text-base">
-          התלמידים עבדו עם נבטי עדשים שהונבטו מראש במשך יומיים בשלוש תמיסות של המלח נתרן כלורי (NaCl) בריכוזים: 0%, 2%, ו-4%. התלמידים כתשו את הנבטים מכל ריכוז בנפרד (יחד עם תמיסת בופר) וסיננו אותם לקבלת מיצויים.
-        </p>
-      </div>
+    <div className="text-center bg-white p-2 rounded-lg h-full border border-gray-200">
+      <div className="flex flex-col items-center justify-center gap-4 h-full">
+        <svg viewBox="0 0 380 320" className="w-full max-w-sm bg-white rounded shadow-sm border border-gray-200 p-2">
+          <defs>
+            <style>
+              {`
+                @keyframes floatUp1 { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-40px); opacity: 0; } }
+                @keyframes floatUp2 { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-60px); opacity: 0; } }
+                .bubble1 { animation: floatUp1 1.5s infinite linear; }
+                .bubble2 { animation: floatUp2 2s infinite linear; }
+              `}
+            </style>
+          </defs>
+          
+          {/* Render the 3 tubes with different float transition times */}
+          {renderTube(10, 'מים (1)', 2)}         {/* Fast */}
+          {renderTube(140, 'מהולה (2)', 4)}      {/* Medium */}
+          {renderTube(270, 'מרוכזת (3)', 6)}     {/* Slow */}
+        </svg>
 
-      <div className="bg-amber-100 p-4 md:p-5 rounded-xl mb-6 border-r-4 border-amber-500 shadow-sm">
-        <h3 className="font-bold text-amber-900 mb-1 text-base md:text-lg">לידיעתכם 1:</h3>
-        <p className="text-stone-800 text-sm md:text-base">
-          בתמיסה מימית המלח נתרן כלורי (NaCl) מתפרק ליונים. יוני הנתרן חודרים לתאים ומשפיעים על המבנה המרחבי של החלבונים.
-        </p>
-      </div>
-
-      <div className="bg-white border-2 border-stone-100 p-4 md:p-5 rounded-2xl mb-6 flex flex-col items-center shadow-md">
-        <h3 className="font-bold mb-4 text-stone-700 text-sm md:text-base text-center">אנימציית הניסוי: מדידת זמן הציפה</h3>
-        
-        <div className="flex justify-center items-end gap-5 md:gap-10 mb-4 h-48 relative pt-24 mt-8 w-full">
-          {[{id:'a', label:'א', ex:'0%'}, {id:'b', label:'ב', ex:'2%'}, {id:'c', label:'ג', ex:'4%'}, {id:'d', label:'ד', ex:'0%', type:'water'}].map(t => (
-            <div key={t.id} className="flex flex-col items-center relative">
-              <Pipette activeLiquid={animatingPipettesB ? (t.type === 'water' ? 'water' : 'h2o2') : null} />
-              
-              {stageB >= 3 && (
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[120%] text-[10px] md:text-xs font-extrabold text-amber-900 whitespace-nowrap z-50">
-                  מיצוי {t.ex}
-                </div>
-              )}
-              
-              <div className="w-12 md:w-14 h-32 border-x-4 border-b-4 border-stone-400 relative bg-white overflow-hidden rounded-b-xl shadow-inner">
-                <div className={`absolute w-full h-0.5 bg-red-600/80 z-20 transition-opacity duration-500 ${stageB >= 1 ? 'opacity-100' : 'opacity-0'}`} style={{ top: '15%' }}></div>
-                <div className={`absolute bottom-0 w-full ${t.type==='water'?'bg-blue-50/60':'bg-blue-100/60'} border-t-2 border-stone-200 z-10 transition-all duration-1000`} style={{ height: stageB >= 2 ? '85%' : '0%' }}></div>
-                
-                <div className={`disk absolute w-8 md:w-10 h-1.5 bg-stone-700 rounded-full left-1/2 -translate-x-1/2 z-30 transition-all ${stageB >= 3 ? 'opacity-100 scale-100' : 'opacity-0 scale-50'}`} 
-                     style={{ 
-                       top: `${diskStates[t.id]}%`, 
-                       transition: `top ${isRising[t.id] ? ((timesByRound[round]?.[t.id] || 40) - 5) * 0.1 + 's' : '0.4s'} linear, opacity 0.5s` 
-                     }}>
-                   {renderDiskBubbles(t.id)}
-                </div>
-              </div>
-              <span className="mt-1 text-xs md:text-sm font-bold text-stone-800">מבחנה {t.label}</span>
-              <span className={`text-xs md:text-sm font-mono mt-0.5 text-stone-900 bg-stone-100 px-1.5 py-0.5 rounded border border-stone-300 transition-opacity ${stageB >= 4 ? 'opacity-100' : 'opacity-0'}`}>
-                {t.id === 'd' && timers[t.id] >= 40 ? 'לא צפה' : `${timers[t.id]}s`}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="bg-orange-50 px-4 py-2 rounded-lg mb-3 mt-4 text-center border border-amber-200 w-full max-w-2xl min-h-[2.5rem] flex items-center justify-center shadow-sm">
-          <p className="text-sm md:text-base text-amber-900 font-bold leading-tight">{getStageBText()}</p>
-        </div>
-
-        <div className="flex flex-wrap justify-center gap-1.5 md:gap-2 w-full max-w-xl py-1">
-          <button disabled={stageB >= 1 || isBtnDisabledB} onClick={handleStage1B} className="w-[31%] md:w-auto md:flex-1 py-2 md:py-1.5 bg-stone-300 hover:bg-stone-400 text-stone-900 font-bold rounded-lg shadow-sm text-[11px] md:text-sm leading-tight whitespace-normal md:whitespace-nowrap disabled:opacity-50 border-b-2 border-stone-500">1: סימון</button>
-          <button disabled={stageB !== 1 || isBtnDisabledB} onClick={handleStage2B} className="w-[31%] md:w-auto md:flex-1 py-2 md:py-1.5 bg-stone-300 hover:bg-stone-400 text-stone-900 font-bold rounded-lg shadow-sm text-[11px] md:text-sm leading-tight whitespace-normal md:whitespace-nowrap disabled:opacity-50 border-b-2 border-stone-500">2: מי חמצן ומים</button>
-          <button disabled={stageB !== 2 || isBtnDisabledB} onClick={handleStage3B} className="w-[31%] md:w-auto md:flex-1 py-2 md:py-1.5 bg-stone-500 hover:bg-stone-600 text-white font-bold rounded-lg shadow-sm text-[11px] md:text-sm leading-tight whitespace-normal md:whitespace-nowrap disabled:opacity-50 border-b-2 border-stone-700">3: דיסקיות</button>
-          <button disabled={stageB < 3 || isRunning || round >= 3} onClick={handleStage4B} className="w-[47%] md:w-auto md:flex-1 py-2 md:py-1.5 bg-stone-800 hover:bg-stone-900 text-white font-bold rounded-lg shadow-md text-[11px] md:text-sm leading-tight whitespace-normal md:whitespace-nowrap disabled:opacity-50 border-b-2 border-black">
-            {round >= 3 ? "סיום ניסוי" : stageB < 4 ? "4: שחרור" : `שחרור (${round+1}/3)`}
+        <div className="flex flex-col gap-2 text-center w-full max-w-xs mt-2">
+          <button 
+            onClick={startExperiment} 
+            disabled={phase !== 'idle' || step >= 3}
+            className={`px-4 py-3 text-white rounded-full font-bold shadow transition ${
+              phase !== 'idle' || step >= 3 ? 'bg-gray-400 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-700'
+            }`}
+          >
+            {step >= 3 ? 'הניסוי הושלם במלואו!' :
+             phase === 'sinking' ? 'הדסקיות שוקעות...' : 
+             phase === 'floating' ? 'בועות חמצן מציפות את הדסקיות...' : 
+             phase === 'done' ? 'המדידה הסתיימה!' : `⬇️ הפעל מדידה מספר ${step + 1}`}
           </button>
-          <button onClick={resetB} className="w-[47%] md:w-auto md:px-3 py-2 md:py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold rounded-lg shadow border border-stone-300 text-[11px] md:text-sm leading-tight">איפוס</button>
+          
+          {phase === 'done' && step < 3 && (
+            <button onClick={() => setPhase('idle')} className="text-purple-700 font-bold underline text-sm mt-2">
+              הכן מבחנות למדידה {step + 1}
+            </button>
+          )}
         </div>
-
-        <div className="mt-4 w-full">
-          <h4 className="font-bold mb-2 text-center text-amber-900 text-sm md:text-base">טבלה 2: סיכום המדידות (משך זמן הציפה בשניות)</h4>
-          <table className="w-full text-center border-collapse bg-white rounded-lg overflow-hidden shadow-sm text-[11px] md:text-sm">
-            <thead className="bg-amber-100 text-amber-900">
-              <tr className="border-b border-amber-200">
-                <th className="p-1.5 md:p-2 border-x border-amber-200" rowSpan="2">מבחנה</th>
-                <th className="p-1.5 md:p-2 border-x border-amber-200" rowSpan="2">ריכוז תמיסת מלח בו הושרו העדשים (%)</th>
-                <th className="p-1.5 md:p-2 border-x border-amber-200" rowSpan="2">מי חמצן (-/+)</th>
-                <th className="p-1 md:p-2 border-x border-amber-200" colSpan="3">מדידות זמן הציפה (שניות)</th>
-                <th className="p-1.5 md:p-2 border-x border-amber-200 bg-amber-200" rowSpan="2">ממוצע (שניות)</th>
-              </tr>
-              <tr className="bg-amber-50">
-                <th className="p-1 border-x border-amber-200">מדידה I</th>
-                <th className="p-1 border-x border-amber-200">מדידה II</th>
-                <th className="p-1 border-x border-amber-200">מדידה III</th>
-              </tr>
-            </thead>
-            <tbody>
-              {['a','b','c','d'].map((t, i) => (
-                <tr key={t} className="border-b border-stone-100">
-                  <td className="p-1.5 border-x font-bold uppercase">{['א','ב','ג','ד'][i]}</td>
-                  <td className="p-1.5 border-x">{[0,2,4,0][i]}</td>
-                  <td className="p-1.5 border-x font-bold">{i<3?'+':'-'}</td>
-                  <td className="p-1.5 border-x">{results[t][0] || '-'}</td>
-                  <td className="p-1.5 border-x">{results[t][1] || '-'}</td>
-                  <td className="p-1.5 border-x">{results[t][2] || '-'}</td>
-                  <td className="p-1.5 border-x bg-amber-50 font-bold text-amber-900">{results[t].length===3?getAvg(results[t]):'-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      
-      <div className="bg-amber-100 p-4 md:p-5 rounded-xl mb-6 mt-6 border-r-4 border-amber-500 shadow-sm">
-        <h3 className="font-bold text-amber-900 mb-1 text-base md:text-lg">לידיעתכם 2:</h3>
-        <p className="text-stone-800 text-sm md:text-base">
-          דסקיות הנייר צפות בגלל שחרור של בועות גז.
-        </p>
-      </div>
-
-      <MultipleChoiceQnA 
-        qNum="4" 
-        points={5}
-        onAnswer={onAnswer}
-        question="בכל אחת מן המבחנות א-ד נערכו שלוש מדידות. מדוע חשוב לבצע חזרות בניסוי זה?" 
-        options={[
-          "ביצוע חזרות מאפשר להקטין את ההשפעה של טעות מקרית או של תוצאה חריגה.",
-          "מטרתן להוכיח שציפת הדסקית מושפעת אך ורק מריכוז המלח ולא מכל גורם אחר.",
-          "הן מגדילות את כמות מי החמצן המפורקת באופן מצטבר לאורך כל הניסוי.",
-          "חזרות מונעות מהדסקית לספוג כמות עודפת של מים שעלולה להטות את הזמן."
-        ]}
-        correctAnswerIndex={0}
-        explanation={`ייתכן שבמדידה אחת נפלה טעות והיא אינה מייצגת / ביצוע חזרות מאפשר להקטין השפעה של תוצאה חריגה. הממוצע מייצג את התוצאות באופן מהימן.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="5. א" 
-        points={4}
-        onAnswer={onAnswer}
-        question="מהי הכותרת המתאימה ביותר לטבלה 2?" 
-        options={[
-          "השפעת ריכוז מי החמצן במבחנה על קצב פעילות האנזים קטלאז בזרעי שעועית.",
-          "השפעת ריכוז תמיסת המלח (NaCl) שבה הונבטו העדשים על קצב פעילות קטלאז.",
-          "משך זמן ציפת הדסקית כפונקציה של כמות מי הסבון שהוספה לכל מבחנה בניסוי.",
-          "בדיקת כמות המים המזוקקים הנדרשת לפירוק האנזים קטלאז בנבטי עדשים שונים."
-        ]}
-        correctAnswerIndex={1}
-        explanation={`כותרת לטבלה צריכה לכלול שלושה מרכיבים: 1. התייחסות למשתנה הבלתי תלוי: ריכוז [תמיסת] מלח. 2. התייחסות למשתנה התלוי או לדרך המדידה משך ציפת דסקית / [קצב] פירוק מי חמצן / [קצב] פעילות קטלאז/אנזים. 3. התייחסות לאורגניזם: עדשים.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="5. ב" 
-        points={4}
-        onAnswer={onAnswer}
-        question="מהו המשתנה הבלתי תלוי בניסוי שערכתם בחלק ב?" 
-        options={[
-          "משך הזמן שלקח לדסקיות הנייר לצוף בחזרה למעלה בכל אחת מן המדידות.",
-          "קצב פעילות האנזים קטלאז כפי שחושב על ידי התלמידים בתום שלב התצפית.",
-          "ריכוז תמיסת המלח (NaCl) שבה הונבטו נבטי העדשים לפני תחילת הניסוי.",
-          "נפח מי החמצן שהוסף לכל אחת מן המבחנות במהלך מערך הבדיקה עצמו."
-        ]}
-        correctAnswerIndex={2}
-        explanation={`ריכוז [תמיסת] המלח [שבה הונבטו העדשים].`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="6. א" 
-        points={4}
-        onAnswer={onAnswer}
-        question="מהו המשתנה התלוי בניסוי שערכתם בחלק ב?" 
-        options={[
-          "כמות המים המזוקקים שהוספה למבחנת הבקרה במטרה לשמור על נפח קבוע.",
-          "ריכוז תמיסת המלח ששימשה להנבטת זרעי העדשים לאורך שני ימי ההנבטה.",
-          "קצב פעילות האנזים קטלאז (או קצב פירוק מי חמצן) הנמדד באמצעות ציפה.",
-          "מספר נבטי העדשים שנכתשו עבור הכנת המיצוי לכל אחת מארבע המבחנות."
-        ]}
-        correctAnswerIndex={2}
-        explanation={`קצב / מידת , פעילות אנזים / פעילות קטלאז / פירוק מי חמצן. (קצב יצירת/פליטת חמצן).`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="6. ב" 
-        points={5}
-        onAnswer={onAnswer}
-        question="מדוע מדידת משך זמן הציפה היא דרך מתאימה למדידת המשתנה התלוי?" 
-        options={[
-          "הדסקית מתפרקת לאיטה במהלך הניסוי וצפה רק כשהיא הופכת קלה מספיק לשם כך.",
-          "האנזים מפרק מי חמצן לחמצן. ככל שהפעילות מהירה, נוצר יותר גז שמציף את הדסקית.",
-          "מים מזוקקים דוחפים את הדסקית למעלה בכוח רב יותר ככל שיש פחות מלח במבחנה.",
-          "הדסקית סופגת מלח והופכת לכבדה יותר ככל שיש יותר מלח בתמיסה שבה היא הוטבלה."
-        ]}
-        correctAnswerIndex={1}
-        explanation={`ככל שקצב פעילות האנזים / קטלאז, מהיר יותר/ קצב פירוק מי חמצן גבוה יותר, משתחרר יותר גז/חמצן, והדסקית תצוף מהר יותר / הזמן עד לציפת הדסקית קצר יותר.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="7." 
-        points={6}
-        onAnswer={onAnswer}
-        question="על סמך המידע על השפעת המלח נתרן כלורי על חלבונים (לידיעתכם 1), מהו ההסבר לתוצאות הניסוי?" 
-        options={[
-          "במבחנה ד' (0% מלח ומים) הדסקית לא צפה כלל מכיוון שהמלח הוא הגורם המרכזי שמזרז את התגובה הכימית של פירוק מי החמצן.",
-          "יוני הנתרן משמשים כסובסטרט מתחרה למי החמצן, ולכן בריכוז 4% פעילות האנזים התעכבה משמעותית בגלל התחרות על האתר הפעיל.",
-          "המלח גורם לעדשים לספוג הרבה פחות מים, ולכן הדסקית הייתה כבדה יותר במלח בריכוז 4% ולקח לה יותר זמן לצוף למעלה.",
-          "ככל שריכוז המלח גבוה יותר, יוני נתרן חודרים לתאים וגורמים לדנטורציה של הקטלאז. הפעילות יורדת והדסקית צפה לאט יותר."
-        ]}
-        correctAnswerIndex={3}
-        explanation={`ככל שריכוז המלח בתמיסות ההנבטה גבוה יותר, כך יותר יוני נתרן חודרים לתאים וגורמים לפגיעה / לשינוי במבנה המרחבי / לדנטורציה, בחלבונים/אנזימים. לכן יש ירידה בפעילות קטלאז / בפירוק מי חמצן, נוצרות פחות בועות גז והדסקית צפה לאט יותר. במבחנת הבדיקה ד' אין מי חמצן, לכן לא נוצרות בועות והדסקית לא צפה.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="8. א" 
-        points={4}
-        onAnswer={onAnswer}
-        question="הטיפול שנבדק במבחנה ד הוא טיפול בקרה. מהי החשיבות של טיפול הבקרה בניסוי זה?" 
-        options={[
-          "להוכיח שהציפה של הדסקית מושפעת גם מהימצאות מי חמצן בתמיסה.",
-          "להוכיח שהציפה של הדסקית מושפעת גם מהימצאות האנזים קטלאז בתוך תמיסת הבדיקה.",
-          "להוכיח שמשך זמן הציפה של הדסקית יכול להיות יותר מ-120 שניות תחת תנאי הניסוי.",
-          "להוכיח שמשך זמן הציפה של הדסקית מושפע מכמות המיצוי המדויקת שנמצאת על הדסקית."
-        ]}
-        correctAnswerIndex={0}
-        explanation={`להוכיח שהציפה של הדסקית מושפעת גם מהימצאות מי חמצן בתמיסה.
-למורה: במבחנה ד נבדקה ציפת דסקית שהוטבלה במיצוי מנבטים שנבטו ללא מלח, והדסקית הוטבלה במים. חשיבות טיפול בקרה הוא שלילת הסבר חלופי. ההסבר החלופי שבקרה זו מאפשרת לשלול הוא: ריכוז המלח שמומס במיצוי משפיע באופן פיזיקלי (בגלל הבדל בצפיפות התמיסה) על קצב ציפת הדסקיות, ואינו מושפע ממידת פעילות קטלאז שבמיצוי הנבטים על מי חמצן.
-ניסוי זה עלול להיות מסובך לתלמידים ולכן בחרנו בניסוח פשוט, במשפט חיובי, המתייחס להיעדר מי חמצן במבחנת הבקרה.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="8. ב" 
-        points={5}
-        onAnswer={onAnswer}
-        question="בניסוי שערכתם בחלק ב יש טיפול בקרה נוסף. מהו טיפול הבקרה הנוסף? מדוע חשוב לכלול גם אותו בניסוי זה?" 
-        options={[
-          "מבחנה ג' (4% מלח). היא מהווה בקרה משום שהיא מציגה את מצב העקה הקיצוני ביותר שיש להשוות אליו.",
-          "מבחנה ב' (2% מלח). היא משמשת כמצב ביניים המעיד על כך שהשינוי בקצב הפעילות הוא שינוי הדרגתי.",
-          "אין טיפול בקרה נוסף. מבחנה ד' היא הבקרה היחידה שמוכיחה את קיום התגובה בעזרת מים מזוקקים טהורים.",
-          "מבחנה א' (0% מלח). בקרה זו נועדה לשלול הסבר חלופי ולוודא שההבדל בפעילות נובע רק מריכוז המלח."
-        ]}
-        correctAnswerIndex={3}
-        explanation={`מבחנת בדיקה א [היא טיפול בקרה] לוודא [שריכוז] המלח הוא הגורם המשפיע על פעילות האנזים / מהירות ציפת הדסקיות.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="9. א" 
-        points={4}
-        onAnswer={onAnswer}
-        question="אילו גורמים נשמרו קבועים בניסוי שערכתם?" 
-        options={[
-          "ריכוז המלח בתמיסת ההשריה והנפח המדויק של המים המזוקקים במבחנות.",
-          "סוג הזרעים (עדשים), טמפרטורת החדר, ריכוז האנזים ונפח מי החמצן.",
-          "קצב יצירת בועות החמצן, צבע הזרעים ואופן הכנת המיצוי בכל מבחנה.",
-          "זמן ציפת הדסקית, ריכוז האנזים קטלאז ועוצמת האור בחדר המעבדה."
-        ]}
-        correctAnswerIndex={1}
-        explanation={`סוג הזרעים/נבטים, טמפרטורה [של מי חמצן/התמיסה במבחנת הבדיקה], משך זמן ההנבטה, דרגת pH [של תמיסת הנבטה / תמיסת מי חמצן], גודל הדסקית / נפח המיצוי שנספג על הדסקית, ריכוז מי חמצן, נפח הנוזל / גודל המבחנה.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="9. ב" 
-        points={4}
-        onAnswer={onAnswer}
-        question="הסבירו מדוע היה חשוב שטמפרטורת החדר תישאר קבועה בניסוי שערכתם." 
-        options={[
-          "נפח הנוזל במבחנה נוטה להשתנות בעקבות טמפרטורה ולכן יש לקבע אותה בניסוי.",
-          "כדי שהמים לא ירתחו ויגרמו לנזק מבני בלתי הפיך לסיבי דסקית הנייר במהלך הניסוי.",
-          "הטמפרטורה משפיעה על קצב הפעילות האנזימטית ולכן רק המלח אמור להשפיע בניסוי.",
-          "טמפרטורה גבוהה מדי גורמת למלח להתאדות מהתמיסה וכך משנה את ריכוזו המדויק."
-        ]}
-        correctAnswerIndex={2}
-        explanation={`טמפרטורה משפיעה על קצב תהליכים אנזימטיים / קצב פירוק מי חמצן. בניסוי נבדקה ההשפעה של גורם אחר / משתנה בלתי תלוי אחר / ריכוזים שונים של תמיסות מלח, [ולכן כל שאר הגורמים צריכים להישמר קבועים].`} 
-      />
-    </div>
-  );
-};
-
-// --- Part C Component ---
-const PartC = ({ onAnswer }) => {
-  return (
-    <div className="mb-12">
-      <h2 className="text-xl md:text-2xl font-bold mb-4 text-amber-900 border-b-4 border-amber-200 pb-2">חלק ג' - התאמות של צמח היבלית</h2>
-      
-      {/* פתיח חלק ג' */}
-      <div className="bg-amber-50/70 p-4 md:p-5 rounded-xl mb-6 border-r-8 border-amber-400 shadow-sm text-sm md:text-base text-stone-800 leading-relaxed">
-        <p className="mb-2">
-          בשטחים חקלאיים שמשקים אותם במי קולחין (מי שפכים שעברו טיהור) יש עלייה בריכוז המלחים בקרקע. גורם נוסף לעלייה בריכוז המלחים בקרקע הוא התאדות רבה של המים שבקרקע.<br/>
-          ריכוז גבוה של מלחים בקרקע הוא אחד הגורמים האביוטיים המשפיעים על התפתחות צמחים.
-        </p>
-        <p className="mb-4">
-          חוקרים מצאו זנים של צמחי יבלית שמותאמים לתנאי מליחות, כלומר הם יכולים להתפתח בקרקעות שיש בהן ריכוז גבוה של מלחים. הבנה של מנגנוני ההתאמה של צמחים לתנאי מליחות תסייע לפתח צמחים שיוכלו לגדול בתנאים אלה.
-        </p>
-        <p className="mb-2 font-bold underline decoration-amber-300 decoration-2 underline-offset-4">ניסוי 1:</p>
-        <p>
-          החוקרים גידלו צמחי יבלית בני אותו גיל משני זנים — זן א' וזן ב' — בתמיסות שבהן ריכוזים שונים של המלח NaCl.<br/>
-          לאחר שלושה שבועות הם הכינו מיצויים מן הצמחים משני הזנים, ומדדו את הריכוז של מי החמצן (H₂O₂) במיצויים.<br/>
-          מי החמצן הם תוצר לוואי בתהליך הנשימה התאית, והם רעילים לתאים.<br/>
-          תוצאות הניסוי מוצגות בטבלה 3 שלהלן.
-        </p>
-      </div>
-
-      <div className="bg-white p-4 md:p-5 border border-stone-200 rounded-xl shadow-sm mb-6 max-w-2xl mx-auto">
-        <h4 className="font-bold text-center mb-3 text-amber-900 text-sm md:text-base">טבלה 3: ניסוי 1 - ריכוז מי חמצן במיצוי (יחידות יחסיות)</h4>
-        <table className="w-full text-center border-collapse text-sm md:text-base">
-          <thead>
-            <tr className="bg-amber-100 border-b-2 border-amber-200 text-amber-900">
-              <th className="p-1.5 border-l border-amber-200 w-1/3">ריכוז המלח (%)</th>
-              <th className="p-1.5 border-l border-amber-200 w-1/3">זן א'</th>
-              <th className="p-1.5 w-1/3">זן ב'</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[
-              [0, 2.5, 2.5],
-              [0.3, 2.3, 2.5],
-              [0.5, 2.7, 2.5],
-              [0.7, 2.3, 3.5],
-              [1.0, 2.4, 4.7]
-            ].map((row, i) => (
-              <tr key={i} className="border-b hover:bg-stone-50">
-                <td className="p-1.5 border-l border-stone-200 font-bold">{row[0]}</td>
-                <td className="p-1.5 border-l border-stone-200">{row[1]}</td>
-                <td className="p-1.5">{row[2]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <MultipleChoiceQnA 
-        qNum="10. א" 
-        points={4}
-        onAnswer={onAnswer}
-        question="איזה מסיח מתאר בצורה הטובה ביותר את התוצאות המוצגות בטבלה 3?" 
-        options={[
-          "בזן א' הריכוז נשאר נמוך וקבוע, בעוד שבזן ב' חלה עלייה חדה החל מ-0.7% מלח.",
-          "בשני הזנים גם יחד חלה עלייה זהה בריכוז מי החמצן ככל שריכוז המלח עלה.",
-          "בזן ב' הריכוז נשאר יציב, ובזן א' חלה עלייה דרמטית.",
-          "בריכוזי מלח גבוהים חלה ירידה בריכוז מי החמצן בשני הזנים."
-        ]}
-        correctAnswerIndex={0}
-        explanation={`בזן א' הריכוז נשאר סביב 2.3-2.7 יחידות יחסיות (נמוך וללא שינוי מגמתי), בעוד שבזן ב' הריכוז מזנק מ-2.5 ל-3.5 (בריכוז 0.7% מלח) ואף מגיע ל-4.7 (ב-1.0% מלח).`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="10. ב" 
-        points={4}
-        onAnswer={onAnswer}
-        question="איזה סוג גרף מתאים ביותר להצגת נתוני טבלה 3?" 
-        options={[
-          "דיאגרמת עמודות, כי אלו קבוצות שונות.", 
-          "גרף רציף (קו/פיזור), כי ריכוז המלח הוא משתנה כמותי רציף.", 
-          "גרף עוגה, להצגת החלק היחסי של כל זן.", 
-          "אין אפשרות להציג נתונים אלו בגרף."
-        ]}
-        correctAnswerIndex={1}
-        explanation={`גרף רציף / פיזור. נימוק: המשתנה הבלתי תלוי (ריכוז מלח / NaCl), הוא משתנה רציף / כמותי.`} 
-      />
-
-      <div className="bg-white p-4 md:p-5 border-2 border-stone-100 rounded-2xl shadow-md mb-6 flex flex-col items-center justify-center">
-        <div className="text-right w-full mb-4 px-2">
-           <h4 className="font-bold text-stone-800 text-sm md:text-lg mb-1">ניסוי 2:</h4>
-           <p className="text-stone-700 text-sm md:text-base">
-             החוקרים בדקו את קצב הפעילות של האנזים קטלאז בשני הזנים של צמחי היבלית שהם גידלו.<br/>
-             תוצאות הניסוי מתוארות בגרף שלהלן.
-           </p>
-        </div>
-        
-        {/* הגרף עם כל המרכיבים (מקרא, כותרות צירים מלאות וכו') */}
-        <div className="w-full max-w-3xl bg-white rounded-xl p-2 overflow-x-auto ltr border border-stone-100 relative">
-          <svg viewBox="0 0 650 350" className="w-full h-auto min-w-[400px]">
-            {/* כותרת הגרף */}
-            <text x="280" y="25" fontSize="16" fill="#1c1917" textAnchor="middle" fontWeight="bold">
-              השפעת ריכוזי מלח על קצב פעילות קטלאז בשני זנים של יבלית
-            </text>
-            
-            {/* מקרא מסודר מימין לשמאל בתוך הקופסה */}
-            <g transform="translate(540, 20)">
-              <rect x="0" y="0" width="90" height="65" fill="white" stroke="#ccc" rx="4"/>
-              <text x="80" y="22" fontSize="13" fontWeight="bold" textAnchor="end" fill="#333">מקרא:</text>
-              
-              <text x="80" y="42" fontSize="13" fill="#333" textAnchor="end">זן א'</text>
-              <path d="M 10 38 L 35 38" stroke="#d97706" strokeWidth="2" strokeDasharray="5,5" />
-              <circle cx="22.5" cy="38" r="4" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-              
-              <text x="80" y="58" fontSize="13" fill="#333" textAnchor="end">זן ב'</text>
-              <path d="M 10 54 L 35 54" stroke="#78350f" strokeWidth="2" />
-              <circle cx="22.5" cy="54" r="4" fill="#78350f" />
-            </g>
-
-            <g stroke="#e5e7eb" strokeWidth="1">
-              {[...Array(11)].map((_, i) => <line key={i} x1="80" y1={250 - i*20} x2="480" y2={250 - i*20} strokeDasharray={i > 0 ? "2,2" : ""} />)}
-              {[...Array(11)].map((_, i) => <line key={i} x1={80 + i*40} y1="50" x2={80 + i*40} y2="250" strokeDasharray="2,2" />)}
-            </g>
-            <polyline points="80,50 80,250 480,250" fill="none" stroke="#374151" strokeWidth="2" />
-            
-            <path d="M 80 150 Q 140 150 200 150 Q 240 150 280 90 Q 320 30 360 130 Q 420 160 480 190" fill="none" stroke="#78350f" strokeWidth="3" />
-            <path d="M 80 150 Q 140 150 200 150 Q 240 150 280 150 Q 320 150 360 68 Q 420 70 480 78" fill="none" stroke="#d97706" strokeWidth="3" strokeDasharray="6,6" />
-            
-            {/* נקודות זן ב' */}
-            <circle cx="80" cy="150" r="4" fill="#78350f" />
-            <circle cx="200" cy="150" r="4" fill="#78350f" />
-            <circle cx="280" cy="90" r="4" fill="#78350f" />
-            <circle cx="360" cy="130" r="4" fill="#78350f" />
-            <circle cx="480" cy="190" r="4" fill="#78350f" />
-
-            {/* נקודות זן א' */}
-            <circle cx="80" cy="150" r="4" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-            <circle cx="280" cy="150" r="4" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-            <circle cx="360" cy="68" r="4" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-            <circle cx="480" cy="78" r="4" fill="#fef3c7" stroke="#d97706" strokeWidth="2" />
-            
-            {/* מספרי ציר Y */}
-            <g fontSize="12" fill="#57534e" textAnchor="end">
-              {[...Array(11)].map((_, i) => (
-                <text key={`ty${i}`} x="70" y={250 - i*20 + 4}>{i*5}</text>
-              ))}
-            </g>
-
-            {/* מספרי ציר X */}
-            <g fontSize="12" fill="#57534e" textAnchor="middle">
-              {[0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((v, i) => (
-                <text key={`tx${i}`} x={80 + i*40} y="268">{v}</text>
-              ))}
-            </g>
-
-            {/* כותרת ציר X */}
-            <text x="280" y="310" fontSize="14" fill="#1c1917" textAnchor="middle" fontWeight="bold">
-              ריכוז מלח NaCl בתמיסת הגידול (%)
-            </text>
-
-            {/* כותרת ציר Y */}
-            <text transform="translate(30, 150) rotate(-90)" fill="#1c1917" textAnchor="middle" fontWeight="bold" fontSize="14">
-              <tspan x="0" y="0">קצב פעילות האנזים קטלאז</tspan>
-              <tspan x="0" y="20">(יחידות יחסיות)</tspan>
-            </text>
-          </svg>
-        </div>
-      </div>
-
-      <MultipleChoiceQnA 
-        qNum="11. א" 
-        points={5}
-        onAnswer={onAnswer}
-        question="על סמך הנתונים, איזה זן יבלית מותאם לגידול בתנאי מליחות גבוהים (0.7% ומעלה)?" 
-        options={["אף אחד מהזנים.", "שני הזנים באופן זהה.", "זן ב' מותאם, זן א' לא.", "זן א' מותאם, זן ב' לא."]} 
-        correctAnswerIndex={3} 
-        explanation="זן א' מצליח לשמור על פעילות אנזימטית גבוהה יחסית גם בריכוזי מלח גבוהים." 
-      />
-      
-      <MultipleChoiceQnA 
-        qNum="11. ב" 
-        points={5}
-        onAnswer={onAnswer}
-        question="איזה נימוק מסביר בצורה הטובה ביותר את הקביעה שלכם?" 
-        options={[
-          "בניסוי 1 זן א' הראה עלייה במי חמצן, מה שמעיד על התאמה.",
-          "בזן א' רמת מי החמצן נשמרת נמוכה (ניסוי 1), ופעילות הקטלאז נשארת גבוהה (ניסוי 2).",
-          "בזן ב' פעילות הקטלאז עולה ב-0.7%, מה שמגן עליו.",
-          "אין קשר בין ניסוי 1 לניסוי 2."
-        ]}
-        correctAnswerIndex={1}
-        explanation={`לזן א' (המותאם): לפי ניסוי 1, רמת מי החמצן (שהם רעילים) נשמרת נמוכה בכל ריכוזי המלח. לפי ניסוי 2, פעילות האנזים קטלאז נשארת גבוהה גם בריכוזי מלח גבוהים. לזן ב' (שאינו מותאם): לפי ניסוי 1, בריכוזים הגבוהים חלה עלייה ברמת מי החמצן. לפי ניסוי 2, רואים ירידה תלולה בפעילות האנזים קטלאז ככל שעולה ריכוז המלח.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="12. א" 
-        points={5}
-        onAnswer={onAnswer}
-        question="היעזרו בתשובתכם על שאלה 7, מהי הסיבה להבדל בין תוצאות הניסוי שערכתם בחלק ב ובין התוצאות שהתקבלו בנוגע לזן המותאם בניסוי 2 של החוקרים?" 
-        options={[
-          "בעדשים המלח חדר ופגע באנזים, בעוד שביבלית זן א' ייתכן שיש מנגנון המונע כניסת מלח לתא או שהאנזים עמיד.",
-          "צמחי עדשים מבצעים פוטוסינתזה חזקה יותר המעכבת את הפירוק, בעוד שביבלית הפוטוסינתזה חלשה יחסית.",
-          "בעדשים האנזים קטלאז מזרז בניית מי חמצן במקום פירוקם, מה שמוביל להרעלה מהירה בתנאי מליחות קיצוניים.",
-          "ביבלית מזן א' האנזים קטלאז אינו קיים כלל באופן טבעי, ולכן התגובה לא יכלה להיפגע מנוכחות של יוני מלח."
-        ]}
-        correctAnswerIndex={0}
-        explanation={`הסיבה להבדל: בעדשים יוני הנתרן (מהמלח) חדרו וגרמו לדנטורציה (שינוי מבנה מרחבי) בחלבונים/אנזים ולירידה בפעילותו. לעומת זאת, ביבלית מזן א' (המותאם), ייתכן שיש מנגנון המונע כניסת מלח לתא, או שהחלבון/האנזים שלו עמיד למליחות ומבנהו המרחבי אינו נפגע.`} 
-      />
-
-      <MultipleChoiceQnA 
-        qNum="12. ב" 
-        points={6}
-        onAnswer={onAnswer}
-        question="איזו השפעה נוספת של מלח המצוי בקרקע יש על צמחים, מלבד מה שרשום בלידיעתכם 1?" 
-        options={[
-          "המלח מעלה בצורה משמעותית את טמפרטורת הקרקע במהלך שעות היום, מה שגורם לשריפת השורשים ולהפסקת הצמיחה.",
-          "ריכוז מלחים גבוה יוצר סביבה היפרטונית המורידה את פוטנציאל המים בקרקע, ומקשה על הצמח לקלוט מים לתוכו.",
-          "נוכחות של מלח בריכוז גבוה מזרזת את קצב הפריחה של הצמח, ולכן הוא מסיים את מחזור חייו מהר ומתייבש.",
-          "המלח המצטבר בקרקע מונע באופן ישיר כניסת פחמן דו-חמצני דרך הפיוניות, ובכך עוצר לגמרי את הפוטוסינתזה."
-        ]}
-        correctAnswerIndex={1}
-        explanation={`השפעה אוסמוטית. ריכוז מלחים גבוה בקרקע גורם לירידת פוטנציאל המים (או יצירת סביבה היפרטונית בקרקע ביחס לצמח). כתוצאה מכך, קשה לצמח לקלוט מים מן הקרקע (או אפילו מים עלולים לצאת מהצמח לקרקע), והצמח נמצא בסכנת התייבשות / קמילה / פגיעה בטורגור.`} 
-      />
-    </div>
-  );
-};
-
-// --- Score Summary Component ---
-const ScoreSummary = ({ scores, totalQuestions }) => {
-  const answered = Object.keys(scores).length;
-  const totalScore = Object.values(scores).reduce((acc, curr) => acc + (curr.isCorrect ? curr.points : 0), 0);
-  const totalPossible = 100;
-
-  return (
-    <div className="bg-white border-4 border-amber-200 p-6 md:p-10 rounded-2xl shadow-lg mt-12 text-center relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-400 via-amber-500 to-lime-500"></div>
-      <h2 className="text-2xl md:text-3xl font-black text-amber-900 mb-4">סיכום ציון המעבדה</h2>
-      
-      <div className="flex flex-col items-center justify-center my-6">
-        <div className="text-6xl md:text-7xl font-black text-stone-800 drop-shadow-sm mb-2">{totalScore}</div>
-        <div className="text-lg md:text-xl font-medium text-stone-500">מתוך {totalPossible} נקודות</div>
-      </div>
-
-      <p className="text-stone-700 font-medium mb-4 text-base md:text-lg">
-        ענית על <span className="font-bold text-amber-600">{answered}</span> מתוך <span className="font-bold">{totalQuestions}</span> שאלות במעבדה.
-      </p>
-
-      {answered < totalQuestions && (
-        <p className="text-rose-600 text-sm md:text-base font-bold bg-rose-50 p-3 rounded-lg inline-block border border-rose-200">
-          כדי לראות את הציון הסופי והמדויק, אנא השלם/י את כל השאלות שנותרו.
-        </p>
-      )}
-
-      {/* Progress bar */}
-      <div className="w-full bg-stone-100 rounded-full h-6 mt-6 overflow-hidden border border-stone-200 relative">
-        <div className="absolute top-0 right-0 h-full bg-stone-100 w-full"></div>
-        <div 
-          className={`absolute top-0 right-0 h-full transition-all duration-1000 ${totalScore >= 80 ? 'bg-lime-500' : totalScore >= 55 ? 'bg-amber-400' : 'bg-rose-400'}`} 
-          style={{ width: `${(totalScore / totalPossible) * 100}%` }}
-        ></div>
       </div>
     </div>
   );
 };
 
 // --- Main Application ---
-const App = () => {
-  const [scores, setScores] = useState({});
-  const totalQuestions = 21; // סך כל השאלות במעבדה
 
-  const handleAnswer = (qNum, isCorrect, points) => {
-    setScores(prev => ({
-      ...prev,
-      [qNum]: { isCorrect, points }
-    }));
+export default function App() {
+  // State for tracking the steps (0, 1, 2, 3)
+  const [measurementStep, setMeasurementStep] = useState(0);
+  const [avg1, setAvg1] = useState("");
+  const [avg2, setAvg2] = useState("");
+  const [avg3, setAvg3] = useState("");
+  const [avgStatus, setAvgStatus] = useState(null); // null, 'success', 'error'
+  const [showAvgAnswer, setShowAvgAnswer] = useState(false);
+
+  const checkAverages = () => {
+    const a1 = parseInt(avg1);
+    const a2 = parseInt(avg2);
+    const a3 = parseInt(avg3);
+
+    if (a1 === 32 && a2 === 93 && a3 === 151) {
+      setAvgStatus('success');
+    } else {
+      setAvgStatus('error');
+    }
   };
 
-  const currentScore = Object.values(scores).reduce((acc, curr) => acc + (curr.isCorrect ? curr.points : 0), 0);
+  const getStatusText = () => {
+    switch(measurementStep) {
+      case 0: return "הפעילו את מדידה מספר 1 באמצעות הכפתור באיור.";
+      case 1: return "מדידה 1 הושלמה! עברו למדידה מספר 2.";
+      case 2: return "מדידה 2 הושלמה! עברו למדידה מספר 3 האחרונה.";
+      case 3: return "הניסוי הושלם במלואו! כל התוצאות מופיעות בטבלה. כעת עליכם לחשב את הממוצעים ולהזין בתיבות הריקות.";
+      default: return "";
+    }
+  };
 
   return (
-    <div className="rtl min-h-screen bg-orange-50/20 text-stone-900 font-sans p-2 md:p-6 relative">
-      <style>{customStyles}</style>
-      
-      {/* תגית הציון הצפה */}
-      <div className="fixed bottom-4 left-4 bg-white/95 backdrop-blur border-2 border-amber-200 p-3 rounded-xl shadow-xl z-50 flex flex-col items-center min-w-[80px]">
-        <span className="text-[10px] md:text-xs text-stone-500 font-bold mb-1 uppercase tracking-wide">ציון ביניים</span>
-        <span className="text-xl md:text-2xl font-black text-amber-700">{currentScore}</span>
-      </div>
+    <div className="min-h-screen bg-gray-50 text-gray-900" dir="rtl">
+      {/* Header */}
+      <header className="bg-blue-800 text-white py-8 shadow-lg text-center px-4">
+        <h1 className="text-3xl md:text-4xl font-bold mb-2">מעבדה וירטואלית בביולוגיה</h1>
+        <h2 className="text-xl md:text-2xl opacity-90">מבוסס על בגרות קיץ תשע"ו (2016) - בעיה 3</h2>
+        <p className="mt-4 max-w-2xl mx-auto text-blue-100">
+          ברוכים הבאים למעבדה הווירטואלית. קבוצת תלמידים ביצעה את הניסויים המתוארים מטה, 
+          ואתם נדרשים לנתח את התוצאות שלהם, לחשב נתונים ולהסיק מסקנות.
+        </p>
+      </header>
 
-      <div className="max-w-5xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden border border-amber-100">
-        <header className="bg-gradient-to-l from-stone-800 via-amber-800 to-orange-700 text-white p-6 md:p-8 text-center shadow-lg">
-          <h1 className="text-xl md:text-3xl font-black mb-2 tracking-tight" style={{ fontFamily: "'Rubik', sans-serif" }}>מעבדה בביולוגיה: פעילות אנזים קטלאז</h1>
-          <div className="text-xs md:text-sm bg-white/10 inline-block px-4 py-1 rounded-full backdrop-blur-md border border-white/20 font-medium">בגרות 2022 בעיה 1</div>
-        </header>
+      <main className="max-w-5xl mx-auto p-4 py-8">
+        
+        {/* Intro */}
+        <Card>
+          <h3 className="text-2xl font-bold text-blue-800 mb-4 border-b pb-2">רקע לניסוי</h3>
+          <p className="mb-2">
+            עקב גידול באוכלוסיית בני האדם בעולם נוצר צורך להרחיב את שטחי החקלאות שמגדלים בהם צמחים למאכל. 
+            מחסור במים "מתוקים" (שריכוז המלחים בהם נמוך) הניע חוקרים לבדוק את האפשרות להשקות שטחים 
+            אלה במים מליחים (שריכוז המלח בהם גבוה יחסית) או לגדל צמחים בקרקעות מלוחות.
+          </p>
+          <p className="font-bold text-gray-700 mt-4">
+            במעבדה זו נבדוק את ההשפעה של ריכוזי מלח על תהליכים שונים בנבטי לוביה.
+          </p>
+        </Card>
 
-        <main className="p-4 md:p-8">
-          <PartA onAnswer={handleAnswer} />
-          <PartB onAnswer={handleAnswer} />
-          <PartC onAnswer={handleAnswer} />
-          <ScoreSummary scores={scores} totalQuestions={totalQuestions} />
-        </main>
+        {/* Section 1: Pre-treatment */}
+        <Card>
+          <h3 className="text-2xl font-bold text-blue-800 mb-4 border-b pb-2">טיפול מוקדם: הכנת הנבטים</h3>
+          <p className="mb-3">כדי להתחיל בניסוי, ביצענו את הפעולות הבאות:</p>
+          <ul className="list-disc list-inside space-y-2 mb-4 text-gray-700">
+            <li>לקחנו תמיסת מלח (NaCl) בריכוז 1M ומים מזוקקים.</li>
+            <li>הכנו 3 כוסות: כוס <strong>"מים"</strong> (20 מ"ל מים), כוס <strong>"תמיסת מלח מהולה"</strong> (10 מ"ל מים + 10 מ"ל תמיסת 1M), וכוס <strong>"תמיסת מלח מרוכזת"</strong> (20 מ"ל מתמיסת ה-1M).</li>
+            <li>לקחנו נבטי לוביה, הסרנו מהם את הפסיגים והעלעלים, כך שנשארנו רק עם השורשון והתת-פסיג (חלק זה ייקרא מעתה "נבט").</li>
+            <li>שברנו את הנבטים ל-2-3 חלקים והשרינו קבוצת נבטים שווה בכל אחת מ-3 הכוסות למשך כחצי שעה.</li>
+          </ul>
+          
+          <SeedlingIllustration />
+        </Card>
 
-        <footer className="bg-gradient-to-l from-stone-800 via-amber-800 to-orange-700 text-white/90 p-4 text-center text-xs md:text-sm shadow-inner mt-4">
-          כל הזכויות לתוכן הבחינה שמורות למשרד החינוך | נערך על ידי רבקה פרידלנד כהן
-        </footer>
-      </div>
+        {/* Part A */}
+        <Card>
+          <h3 className="text-2xl font-bold text-blue-800 mb-4 border-b pb-2">חלק א' - בדיקת תהליך הנשימה בנבטי לוביה</h3>
+          <p className="mb-4">
+            בזמן שהנבטים הושרו בתמיסות המלח, רצינו לוודא שאכן מתרחש תהליך נשימה בנבטים. 
+            <br/>הכנו אמבט מים בטמפרטורה של 40°C-45°C. 
+            לקחנו שתי מבחנות (א' ו-ב') ושמנו בכל אחת מהן 1 מ"ל מים וטיפה של האינדיקטור <strong>פנול אדום</strong>. צבע הנוזל היה ורוד-אדום.
+          </p>
+
+          <div className="bg-yellow-50 p-4 rounded mb-4 border border-yellow-200 text-sm text-yellow-800">
+            <strong>לידיעתך:</strong> פנול אדום הוא אינדיקטור שבסביבה בסיסית צבעו ורוד-אדום, ובסביבה חומצית צבעו כתום-צהוב. פחמן דו חמצני (CO₂) מגיב עם המים שבתמיסה ויוצר סביבה חומצית.
+          </div>
+
+          <p className="mb-4">
+            דחפנו סיבי פלסטיק למבחנות כדי ליצור חציצה. 
+            למבחנה א' הכנסנו קבוצת נבטים (שנחו על סיבי הפלסטיק מעל הנוזל). 
+            מבחנה ב' נשארה ללא נבטים (כבקרה).
+            הכנסנו את שתי המבחנות לאמבט המים, ולאחר 4 דקות הוצאנו וטלטלנו אותן.
+          </p>
+
+          <RespirationTubeIllustration />
+
+          <QuestionBox 
+            qNum="25. א" 
+            question="על סמך הבנתך את התהליך ולאחר שצפית באנימציה, ציין מה צפוי להיות צבע הנוזל בכל אחת מן המבחנות בסיום ה-4 דקות."
+            answer="במבחנה א' (בנוכחות הנבטים): צבע הנוזל יהיה כתום/צהוב.
+במבחנה ב' (ללא נבטים - בקרה): צבע הנוזל יישאר אדום/ורוד."
+          />
+
+          <QuestionBox 
+            qNum="25. ב" 
+            question="היעזר בקטע 'לידיעתך' והסבר את התוצאה שהתקבלה בכל אחת מן המבחנות."
+            answer="בנבטים שבמבחנה א' מתרחש תהליך נשימה תאית, ולכן נפלט CO₂. הגז מגיב עם המים ויוצר סביבה חומצית, ובעקבות כך צבע האינדיקטור משתנה לכתום-צהוב.
+במבחנה ב' (ללא נבטים) אין תהליך נשימה תאית ואין פליטת CO₂, ולכן אין שינוי ברמת החומציות והצבע נשאר ורוד-אדום."
+          />
+        </Card>
+
+        {/* Part B */}
+        <Card>
+          <h3 className="text-2xl font-bold text-blue-800 mb-4 border-b pb-2">חלק ב' - ניתוח תוצאות ניסוי של חוקרים</h3>
+          <p className="mb-4">
+            לפני שנמשיך לנתח את הניסוי שלנו, בואו נתבונן בניסוי שערכו חוקרים מקצועיים. 
+            הם בדקו את השפעת ריכוז המלח (NaCl) במצע ההנבטה על תהליך הנשימה בנבטים.
+            לאחר 3 ימים הם בדקו את כמות ה-CO₂ שנפלטה. להלן התוצאות:
+          </p>
+
+          <div className="overflow-x-auto mb-6">
+            <table className="min-w-full bg-white border border-gray-300 text-center">
+              <thead className="bg-gray-100">
+                <tr>
+                  <th className="py-2 px-4 border-b">ריכוז תמיסת המלח במצע (M)</th>
+                  <th className="py-2 px-4 border-b">ריכוז CO₂ (יחידות יחסיות)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td className="py-2 px-4 border-b">0</td><td className="py-2 px-4 border-b">9</td></tr>
+                <tr><td className="py-2 px-4 border-b">0.1</td><td className="py-2 px-4 border-b">7.5</td></tr>
+                <tr><td className="py-2 px-4 border-b">0.15</td><td className="py-2 px-4 border-b">6</td></tr>
+                <tr><td className="py-2 px-4 border-b">0.2</td><td className="py-2 px-4 border-b">4.5</td></tr>
+                <tr><td className="py-2 px-4 border-b">0.3</td><td className="py-2 px-4 border-b">3</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <QuestionBox 
+            qNum="26" 
+            question="אילו נדרשת להציג את התוצאות בדרך גרפית, באיזה סוג גרף היית בוחר/ת? תאר/י כיצד ייראה הגרף."
+            answer="הגרף המתאים הוא גרף רציף (פיזור/קווי) כיוון שהמשתנה הבלתי תלוי (ריכוז תמיסת מלח) הוא רציף, ויש משמעות (ויש ערך) למדידות ביניים.
+- ציר X: ריכוז תמיסת המלח במצע (M).
+- ציר Y: ריכוז CO₂ (יחידות יחסיות).
+- מגמה: קו יורד בצורה לינארית, מ-(0, 9) בנקודת ההתחלה ועד ל-(0.3, 3) בסוף."
+            solutionComponent={<GraphQ26 />}
+          />
+
+          <QuestionBox 
+            qNum="27" 
+            question="תאר/י את התוצאות, והצע/י הסבר אפשרי אחד פיזיולוגי לתוצאות אלו."
+            answer="תיאור התוצאות: ככל שריכוז המלח בתמיסה גבוה יותר, כך כמות/קצב פליטת ה-CO₂ מהנבטים קטנה יותר (קצב נשימה איטי יותר).
+
+הסבר אפשרי (אחד מאלה):
+1. ריכוז מלח גבוה גורם ליציאת מים מהתאים באוסמוזה, דבר הפוגע בפעילות התקינה של האנזימים בתא, ולכן קצב הנשימה יורד.
+2. ריכוז מלח גבוה פוגע במבנה המרחבי של אנזימי הנשימה (דנטורציה/שינוי מבני), פעילותם יורדת ולכן נפלט פחות CO₂."
+          />
+
+          <QuestionBox 
+            qNum="28" 
+            question="אם ישקו את הנבטים בתמיסת מלח שריכוזה 0.4M, מה צפויה להיות כמות ה-CO₂ שתיפלט? נמק/י על פי המגמה בנתונים."
+            answer="כמות ה-CO₂ צפויה להיות נמוכה מ-3 יחידות יחסיות.
+נימוק: ניתן לראות מגמת ירידה ברורה ככל שריכוז המלח עולה. מכיוון שבריכוז 0.3M הכמות הייתה 3 יחידות, הגיוני שהמגמה תימשך ובריכוז 0.4M התוצאה תהיה נמוכה מ-3."
+          />
+        </Card>
+
+        {/* Part C */}
+        <Card>
+          <h3 className="text-2xl font-bold text-blue-800 mb-4 border-b pb-2">חלק ג' - השפעת המליחות על האנזים קטלאז</h3>
+          <p className="mb-4">
+            כעת חזרנו לנבטים שלנו שהושרו 30 דקות ב-3 התמיסות.
+            הכנו מיצוי מכל אחת מקבוצות הנבטים על ידי כתישתם במכתש ועלי וסינון הנוזל.
+            כך קיבלנו 3 מבחנות מיצוי: <strong>"מים", "תמיסה מהולה", "תמיסה מרוכזת"</strong>.
+          </p>
+
+          <div className="bg-yellow-50 p-4 rounded mb-4 border border-yellow-200 text-sm text-yellow-800">
+            <strong>לידיעתך:</strong> מי חמצן (H₂O₂) הם תוצר לוואי רעיל של הנשימה התאית. 
+            בתאים מצוי האנזים <strong>קטלאז</strong> המפרק אותם למים וחמצן (O₂). 
+            כאשר החמצן משתחרר בנוזל, נוצרות בועות שיכולות לגרום לדסקית נייר לצוף.
+          </div>
+
+          <p className="mb-4">
+            הכנו 3 מבחנות המכילות מי חמצן. לקחנו דסקיות נייר, טבלנו כל דסקית במיצוי המתאים, וזרקנו למבחנות. 
+            מדדנו את הזמן מרגע טבילת הדסקית ועד שהיא צפה על פני הנוזל. כדי למנוע שגיאות מקריות, נחזור על הניסוי <strong>3 פעמים</strong>.
+          </p>
+
+          <h4 className="font-bold text-lg mb-3">משימת חישוב (שאלה 29):</h4>
+          <p className="mb-4 text-blue-700 font-medium">
+            הפעילו את האנימציה 3 פעמים (פעם אחת עבור כל מדידה). צפו כיצד הטבלה משמאל מתמלאת בהדרגה לאחר כל מדידה.
+          </p>
+
+          {/* SIDE BY SIDE LAYOUT: Animation and Table */}
+          <div className="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6 mb-8 p-4 bg-gray-50 rounded-xl border border-gray-200">
+            
+            {/* Left side: Animation */}
+            <div className="w-full lg:w-5/12">
+              <CatalaseIllustration step={measurementStep} onComplete={() => setMeasurementStep(s => s + 1)} />
+            </div>
+
+            {/* Right side: Table */}
+            <div className="w-full lg:w-7/12 bg-blue-50 p-6 rounded-lg border border-blue-200 shadow-inner h-full flex flex-col justify-center">
+              <div className="text-center font-bold text-gray-700 mb-4 h-12 flex items-center justify-center bg-white rounded shadow-sm border border-blue-100">
+                {getStatusText()}
+              </div>
+              
+              <div className="overflow-x-auto">
+                <table className="w-full text-center bg-white border border-gray-300">
+                  <thead className="bg-blue-100">
+                    <tr>
+                      <th className="py-3 px-2 border">מבחנה (מיצוי)</th>
+                      <th className="py-3 px-2 border">מדידה 1<br/><span className="text-xs text-gray-500 font-normal">(שניות)</span></th>
+                      <th className="py-3 px-2 border">מדידה 2<br/><span className="text-xs text-gray-500 font-normal">(שניות)</span></th>
+                      <th className="py-3 px-2 border">מדידה 3<br/><span className="text-xs text-gray-500 font-normal">(שניות)</span></th>
+                      <th className="py-3 px-2 border bg-blue-200">ממוצע<br/><span className="text-xs text-gray-500 font-normal">(חישוב שלכם)</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="py-3 px-2 border font-bold">1 (מים)</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 1 ? 32 : "-"}</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 2 ? 26 : "-"}</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 3 ? 39 : "-"}</td>
+                      <td className="py-2 px-2 border bg-blue-50 relative">
+                        <div className={`absolute inset-0 bg-gray-200/50 transition-opacity duration-300 ${measurementStep === 3 ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}></div>
+                        <input 
+                          type="number" 
+                          value={avg1} 
+                          onChange={(e) => setAvg1(e.target.value)}
+                          className="w-16 p-1 border rounded text-center focus:ring-2 focus:ring-blue-400"
+                          placeholder="?"
+                          disabled={measurementStep < 3}
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-2 border font-bold">2 (מהולה)</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 1 ? 88 : "-"}</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 2 ? 100 : "-"}</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 3 ? 92 : "-"}</td>
+                      <td className="py-2 px-2 border bg-blue-50 relative">
+                        <div className={`absolute inset-0 bg-gray-200/50 transition-opacity duration-300 ${measurementStep === 3 ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}></div>
+                        <input 
+                          type="number" 
+                          value={avg2} 
+                          onChange={(e) => setAvg2(e.target.value)}
+                          className="w-16 p-1 border rounded text-center focus:ring-2 focus:ring-blue-400"
+                          placeholder="?"
+                          disabled={measurementStep < 3}
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-3 px-2 border font-bold">3 (מרוכזת)</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 1 ? 150 : "-"}</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 2 ? 139 : "-"}</td>
+                      <td className="py-3 px-2 border font-mono text-lg">{measurementStep >= 3 ? 165 : "-"}</td>
+                      <td className="py-2 px-2 border bg-blue-50 relative">
+                        <div className={`absolute inset-0 bg-gray-200/50 transition-opacity duration-300 ${measurementStep === 3 ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}></div>
+                        <input 
+                          type="number" 
+                          value={avg3} 
+                          onChange={(e) => setAvg3(e.target.value)}
+                          className="w-16 p-1 border rounded text-center focus:ring-2 focus:ring-blue-400"
+                          placeholder="?"
+                          disabled={measurementStep < 3}
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Action buttons shown only when experiment is complete */}
+              <div className={`mt-6 flex flex-wrap gap-4 items-center justify-center transition-all duration-700 overflow-hidden ${measurementStep === 3 ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'}`}>
+                <button 
+                  onClick={checkAverages}
+                  className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded shadow"
+                >
+                  בדוק ממוצעים
+                </button>
+                
+                {avgStatus === 'success' && (
+                  <span className="text-green-700 font-bold bg-green-100 px-3 py-1 rounded">כל הכבוד! (32, 93, 151)</span>
+                )}
+                {avgStatus === 'error' && (
+                  <span className="text-red-700 font-bold bg-red-100 px-3 py-1 rounded">יש טעות בחישוב, נסו שוב.</span>
+                )}
+                
+                <button 
+                  onClick={() => setShowAvgAnswer(true)}
+                  className="text-gray-500 underline text-sm mt-2 w-full text-center"
+                >
+                  הראה לי את התשובות הסופיות
+                </button>
+              </div>
+
+              {showAvgAnswer && measurementStep === 3 && (
+                <div className="mt-4 text-center text-blue-800 font-bold bg-blue-100 p-2 rounded animate-fade-in">
+                  תשובות ממוצעים: מבחנה 1 = 32 | מבחנה 2 = 93 | מבחנה 3 = 151
+                </div>
+              )}
+            </div>
+          </div>
+
+          <QuestionBox 
+            qNum="30" 
+            question="חשב/י את הריכוז של תמיסת המלח המהולה שהכנו בכוס 'תמיסת מלח מהולה' בטיפול המוקדם (10 מ'ל מים + 10 מ'ל תמיסת 1M)."
+            answer="הריכוז הוא 0.5M.
+הסבר: לקחנו 10 מ'ל של תמיסת מלח בריכוז 1M והוספנו לה 10 מ'ל מים. נפח התמיסה הוכפל פי 2, ולכן הריכוז ירד למחצית."
+          />
+
+          <QuestionBox 
+            qNum="32+33" 
+            question="מהו המשתנה הבלתי תלוי ומהו המשתנה התלוי (כולל דרך המדידה) בניסוי זה של הקטלאז? מהי המסקנה מהניסוי?"
+            answer="משתנה בלתי תלוי: ריכוז תמיסת המלח (ההשריה).
+משתנה תלוי: קצב פעילות האנזים קטלאז. הדרך שבה מדדנו זאת הייתה משך הזמן עד לציפת הדסקית (ככל שהזמן קצר יותר, האנזים פעיל יותר).
+מסקנה: ככל שריכוז תמיסת המלח גבוה יותר, כך קצב פעילות האנזים קטלאז בנבטים נמוך יותר (לוקח לדסקית יותר זמן לצוף)."
+          />
+
+          <QuestionBox 
+            qNum="34" 
+            question="מה היתרון בעריכת 3 חזרות (מדידות) בכל מיצוי במקום להסתפק במדידה אחת?"
+            answer="1. לוודא שהתוצאה אינה מקרית.
+2. להקטין את השפעתה של שגיאת מדידה או תוצאה חריגה מקומית.
+3. חישוב הממוצע מייצג את התוצאות באופן מהימן יותר."
+          />
+
+          <QuestionBox 
+            qNum="35" 
+            question="כיצד תוצאות הניסוי שלנו (פגיעה בפעילות קטלאז ככל שהמליחות עולה) מסייעות להסביר את תוצאות הניסוי של החוקרים מחלק ב' (ירידה בקצב הנשימה התאית ככל שהמליחות עולה)?"
+            answer="על פי הניסוי שלנו, בריכוזי מלח גבוהים פעילות הקטלאז יורדת. כתוצאה מכך, מי החמצן (שהם תוצר לוואי של תהליך הנשימה) מתפרקים פחות ומצטברים בתא. 
+מי החמצן רעילים ופוגעים בתהליכי הנשימה התאית (ולאנזימי הנשימה), מה שמסביר מדוע החוקרים ראו ירידה בקצב הנשימה ובפליטת ה-CO₂ כאשר המליחות עלתה.
+(הסבר נוסף שמתקבל: מלח בריכוז גבוה גורם לפגיעה כללית באנזימים שונים, ביניהם קטלאז וכן גם אנזימי הנשימה)."
+          />
+
+          <QuestionBox 
+            qNum="36" 
+            question="צמחים מסוימים הגדלים בקרקע מלוחה מייצרים תרכובות אורגניות מסיסות שאוגרות בתאים. כיצד זה עוזר להם לשרוד?"
+            answer="כאשר הצמח מייצר ואוגר תרכובות אורגניות מסיסות בתאים, הוא מעלה את ריכוז המומסים בתוך תאי השורש, כך שיהיה גבוה מריכוז המלח בקרקע. 
+פעולה זו מקטינה או הופכת את מפל הריכוזים, וכך מים יכולים להמשיך להיכנס מהקרקע לשורש בתהליך אוסמוזה, והצמח לא מאבד מים לסביבה (נמנעת פלסמוליזה)."
+          />
+
+        </Card>
+      </main>
     </div>
   );
-};
-
-export default App;
+}
